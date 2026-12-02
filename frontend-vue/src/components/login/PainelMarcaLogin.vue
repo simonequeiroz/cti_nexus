@@ -2,14 +2,15 @@
 <template>
   <!-- Os tamanhos crescem com a tela (lg → xl): o painel ocupa metade da tela, então o texto acompanha. -->
   <aside class="relative hidden lg:flex flex-col justify-between bg-black-dark text-white p-12 xl:p-16 overflow-hidden">
-    <svg class="absolute inset-0 w-full h-full pointer-events-none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <pattern id="grade-login" width="40" height="40" patternUnits="userSpaceOnUse">
-          <path d="M 40 0 L 0 0 0 40" fill="none" class="stroke-white" stroke-width="1" stroke-opacity="0.06" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#grade-login)" />
-    </svg>
+    <!-- Mesma rede neural da página inicial (FundoNeural), para o login conversar com a home.
+         Mesmas cores e pontos da home, mais transparente porque no fundo escuro o azul aparece mais; a máscara apaga a rede
+         atrás do texto central, para não disputar a leitura. -->
+    <div
+      class="absolute inset-0 opacity-60 pointer-events-none [mask-image:radial-gradient(ellipse_at_center,rgba(0,0,0,0.45)_0%,#000_80%)]"
+      aria-hidden="true"
+    >
+      <FundoNeural />
+    </div>
     <div class="absolute -top-40 -left-40 w-[520px] h-[520px] bg-blue-primary/30 blur-3xl rounded-full pointer-events-none" aria-hidden="true"></div>
 
     <LogoMarca claro class="relative xl:text-2xl" />
@@ -36,6 +37,7 @@
 <script setup>
 import LogoMarca from '../ui/LogoMarca.vue'
 import RotuloSuperior from '../ui/RotuloSuperior.vue'
+import FundoNeural from '../ui/FundoNeural.vue'
 
 const PASSOS = [
   'Envie a planilha da carteira de clientes.',
