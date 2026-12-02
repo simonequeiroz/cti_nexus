@@ -1,10 +1,5 @@
 package br.com.ctinexus.controller;
 
-// REMOVER ANTES DA ENTREGA ------------------------------------------------------------------
-// Como testar: mvn test (DashboardRotaTest) ou, com o back-end ligado, faça login no testes-api.http e chame
-// GET {{api}}/dashboard?segmento=&nivel=  -> { loteId, segmentos, painel }. painel null = carga antiga: libere a planilha de novo.
-// ------------------------------------------------------------------------------------------
-
 import br.com.ctinexus.dto.PainelResponse;
 import br.com.ctinexus.service.ConsultaCargaService;
 import org.springframework.web.bind.annotation.GetMapping;

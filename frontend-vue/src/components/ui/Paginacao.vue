@@ -12,7 +12,7 @@
       </select>
     </label>
 
-    <p aria-live="polite" class="font-mono">{{ inicio }}–{{ fim }} de {{ total.toLocaleString('pt-BR') }}</p>
+    <p aria-live="polite" class="tabular-nums">{{ inicio }}–{{ fim }} de {{ total.toLocaleString('pt-BR') }}</p>
 
     <div class="w-full sm:w-auto sm:ml-auto flex items-center justify-between gap-2">
       <button type="button" :class="CLASSE_BOTAO" :disabled="pagina <= 1" @click="pagina--">‹ Anterior</button>

@@ -21,6 +21,20 @@ def moeda_compacta(valor: float) -> str:
     return f"R$ {valor:.1f}".replace(".", ",")
 
 
+def moeda(valor: float) -> str:
+    """Valor em reais exato, no formato brasileiro: 6643750 -> "R$ 6.643.750,00"; -2606250 -> "-R$ 2.606.250,00".
+
+    Usado quando o arredondamento atrapalha a conferência (ex.: limites dos atípicos calculados a partir dos quartis).
+    """
+    texto = f"{abs(valor):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{'-' if valor < 0 else ''}R$ {texto}"
+
+
+def nomes_em_lista(nomes: list[str]) -> str:
+    """["A"] -> "A"; ["A", "B"] -> "A e B"; ["A", "B", "C"] -> "A, B e C"."""
+    return nomes[0] if len(nomes) == 1 else f"{', '.join(nomes[:-1])} e {nomes[-1]}"
+
+
 def contar(serie: pd.Series) -> list[dict]:
     """Conta quantas vezes cada valor aparece, do mais frequente para o menos (empate: quem apareceu primeiro)."""
     contagem = serie.value_counts(sort=False)  # Ordem em que cada valor apareceu.
@@ -112,7 +126,51 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
             "prioridade": "Média",
         })
 
-    # 7. Segmento mais heterogêneo (maior coeficiente de variação = desvio padrão / média).
+    # 7. Clientes atípicos (regra de Tukey): fora de Q1 - 1,5 x IQR ou Q3 + 1,5 x IQR.
+    # Atípico não é problema: pode ser um grande contrato ou uma oportunidade. O sistema só sinaliza para análise.
+    if total >= 4:
+        q1, q3 = faturamento.quantile(0.25), faturamento.quantile(0.75)
+        limite_superior = q3 + 1.5 * (q3 - q1)
+        limite_inferior = q1 - 1.5 * (q3 - q1)
+        acima_do_limite = clientes.loc[faturamento > limite_superior, "nome_cliente"].astype(str).tolist()
+        abaixo_do_limite = clientes.loc[faturamento < limite_inferior, "nome_cliente"].astype(str).tolist()
+        if acima_do_limite:
+            verbo = "fatura" if len(acima_do_limite) == 1 else "faturam"
+            insights.append({
+                "titulo": "Clientes muito acima da curva",
+                "descricao": (f"{nomes_em_lista(acima_do_limite)} {verbo} acima de {moeda(limite_superior)} "
+                              "(Q3 + 1,5 × IQR). Não é um problema: são contas para analisar uma a uma "
+                              "(grandes contratos ou oportunidades)."),
+                "tipo": "Faturamento",
+                "prioridade": "Média",
+            })
+        if abaixo_do_limite:
+            verbo = "fatura" if len(abaixo_do_limite) == 1 else "faturam"
+            insights.append({
+                "titulo": "Clientes muito abaixo da curva",
+                "descricao": (f"{nomes_em_lista(abaixo_do_limite)} {verbo} abaixo de {moeda(limite_inferior)} "
+                              "(Q1 − 1,5 × IQR). Vale conferir o porte e o potencial."),
+                "tipo": "Faturamento",
+                "prioridade": "Média",
+            })
+
+    # 8. Assimetria: média bem acima da mediana = poucos clientes de faturamento alto puxando a média.
+    mediana_geral = faturamento.median()
+    if total >= 5 and mediana_geral:
+        puxada = percentual(media_geral - mediana_geral, mediana_geral)
+        if puxada >= 20:
+            cv_geral = f"{faturamento.std() / media_geral * 100:.1f}".replace(".", ",")
+            insights.append({
+                "titulo": "Média puxada por clientes grandes",
+                "descricao": (f"A média ({moeda_compacta(media_geral)}) é {puxada}% maior que a mediana "
+                              f"({moeda_compacta(mediana_geral)}): poucos clientes de faturamento alto puxam a média. "
+                              f"O coeficiente de variação de {cv_geral}% mostra clientes muito diferentes entre si; "
+                              "para o cliente típico, use a mediana."),
+                "tipo": "Faturamento",
+                "prioridade": "Média",
+            })
+
+    # 9. Segmento mais heterogêneo (maior coeficiente de variação = desvio padrão / média).
     grupos = por_segmento[por_segmento["count"] >= 3]
     if len(grupos):
         cv = (grupos["std"] / grupos["mean"]).fillna(0).sort_values(ascending=False, kind="stable")

@@ -8,7 +8,7 @@ import unittest
 import pandas as pd
 
 from analise import montar_painel, montar_paineis
-from insights import contar, moeda_compacta, percentual
+from insights import contar, moeda, moeda_compacta, percentual
 
 
 def clientes(*linhas) -> pd.DataFrame:
@@ -32,6 +32,40 @@ class TestEstatisticas(unittest.TestCase):
         self.assertEqual(i["faturamentoMedio"], 500_000)
         self.assertEqual(i["faturamentoMediana"], 450_000)
         self.assertAlmostEqual(i["desvioPadrao"], 213_808.99, places=2)  # std() amostral (n - 1)
+
+    def test_quartis_amplitude_e_coeficiente_de_variacao(self):
+        t = montar_painel(CARTEIRA)["resumo"]["total"]
+        self.assertEqual((t["minimo"], t["q1"], t["q3"], t["maximo"]), (200_000, 400_000, 550_000, 900_000))  # = QUARTIL.INC
+        self.assertEqual(t["amplitude"], 700_000)
+        self.assertEqual(t["iqr"], 150_000)
+        self.assertEqual(t["coeficienteVariacao"], 42.8)  # 213.808,99 / 500.000
+
+    def test_atipicos_pela_regra_de_tukey(self):
+        t = montar_painel(CARTEIRA)["resumo"]["total"]
+        # Limites: 400.000 - 1,5 x 150.000 = 175.000 e 550.000 + 1,5 x 150.000 = 775.000. Só 900.000 fica de fora.
+        self.assertEqual(t["atipicos"], [{"rotulo": "Cliente 7", "valor": 900_000}])
+        self.assertEqual((t["limiteInferior"], t["limiteSuperior"]), (175_000, 775_000))
+        # Bigodes do boxplot: param no maior e no menor valor que não é atípico.
+        self.assertEqual((t["bigodeInferior"], t["bigodeSuperior"]), (200_000, 700_000))
+
+    def test_comparacao_entre_grupos_para_o_boxplot(self):
+        valores = {"Indústria": [3, 4, 5, 6, 7], "Saúde": [1, 1.1, 1.2, 1.3, 1.4], "Educação": [2, 9]}
+        linhas = [(seg, "A", v * 1_000_000, "MPLS", "2024-01-15") for seg, lista in valores.items() for v in lista]
+        frases = " ".join(montar_painel(clientes(*linhas))["resumo"]["comparacaoSegmento"])
+        self.assertIn("Maior valor típico: Indústria", frases)
+        self.assertIn("Mais previsível: Saúde", frases)     # CV menor: clientes parecidos entre si.
+        self.assertIn("Grupos pequenos: Educação tem menos de 5 clientes", frases)  # Só 2 clientes: sem caixa.
+
+    def test_limite_inferior_negativo_e_explicado_na_leitura(self):
+        # Faturamentos espalhados com um cliente muito acima: o limite inferior fica negativo.
+        valores = [390_000, 700_000, 862_500, 900_000, 1_200_000, 1_470_000, 2_000_000, 3_000_000, 3_175_000,
+                   3_500_000, 9_900_000]
+        painel = montar_painel(clientes(*[("Saúde", "A", v, "MPLS", "2024-01-15") for v in valores]))
+        t = painel["resumo"]["total"]
+        self.assertLess(t["limiteInferior"], 0)
+        self.assertIn("ultrapassa o limite superior", painel["resumo"]["leitura"])
+        self.assertIn("nenhum cliente pode ser atípico para baixo", painel["resumo"]["leitura"])
+        self.assertTrue(any(i["titulo"] == "Clientes muito acima da curva" for i in painel["insights"]))
 
     def test_grupo_com_um_cliente_tem_desvio_zero(self):
         painel = montar_painel(clientes(("Saúde", "A", 1000, "MPLS", "2024-01-01")))
@@ -77,6 +111,16 @@ class TestInsights(unittest.TestCase):
         self.assertEqual(moeda_compacta(2_373_500), "R$ 2,4 mi")
         self.assertEqual(moeda_compacta(350_000), "R$ 350,0 mil")
         self.assertEqual(moeda_compacta(1_000_000), "R$ 1,0 mi")
+
+    def test_insight_de_media_puxada_por_clientes_grandes(self):
+        # Mediana 1 mi, média 2,6 mi: um cliente de 9 mi puxa a média para cima.
+        valores = [0.5, 0.8, 1, 1.2, 1.5, 9]
+        painel = montar_painel(clientes(*[("Saúde", "A", v * 1_000_000, "MPLS", "2024-01-15") for v in valores]))
+        self.assertTrue(any(i["titulo"] == "Média puxada por clientes grandes" for i in painel["insights"]))
+
+    def test_moeda_exata_com_negativo(self):
+        self.assertEqual(moeda(6_643_750), "R$ 6.643.750,00")
+        self.assertEqual(moeda(-2_606_250), "-R$ 2.606.250,00")
 
     def test_insights_em_ordem_de_prioridade(self):
         insights = montar_painel(CARTEIRA)["insights"]
@@ -128,8 +172,24 @@ class TestQuiQuadrado(unittest.TestCase):
         linhas = [(s, n, 1000, "MPLS", "2024-01-01") for s in ["Saúde", "Indústria"] for n in "AABBCC"]
         q = montar_painel(clientes(*linhas))["quiQuadrado"]
         self.assertFalse(q["depende"])
-        self.assertFalse(q["confiavel"])  # Só 2 clientes esperados por casa (menos de 5): avisa na conclusão.
-        self.assertIn("Atenção", q["conclusao"])
+        self.assertFalse(q["confiavel"])  # Só 2 clientes esperados por casa (menos de 5): usa a permutação.
+        self.assertEqual(q["resposta"], "Sem evidência")
+        self.assertIn("(teste de permutação, 10.000 sorteios), que não depende", q["conclusao"])
+        self.assertGreater(q["pValorPermutacao"], 0.9)  # Proporções idênticas: quase todo sorteio dá χ² maior ou igual.
+
+    def test_permutacao_detecta_associacao_em_base_pequena(self):
+        # 4 clientes por casa esperada (menos de 5), mas Saúde é toda A e Indústria toda C: a associação é clara.
+        linhas = [("Saúde", "A", 1000, "MPLS", "2024-01-01")] * 8 + [("Indústria", "C", 1000, "MPLS", "2024-01-01")] * 8
+        q = montar_painel(clientes(*linhas))["quiQuadrado"]
+        self.assertFalse(q["confiavel"])
+        self.assertTrue(q["depende"])
+        self.assertLess(q["pValorPermutacao"], 0.001)
+
+    def test_permutacao_e_sempre_igual_para_a_mesma_planilha(self):
+        linhas = [(s, n, 1000, "MPLS", "2024-01-01") for s in ["Saúde", "Indústria", "Comércio"] for n in "AABC"]
+        p1 = montar_painel(clientes(*linhas))["quiQuadrado"]["pValorPermutacao"]
+        p2 = montar_painel(clientes(*linhas))["quiQuadrado"]["pValorPermutacao"]
+        self.assertEqual(p1, p2)  # Semente fixa: recarregar a mesma planilha não muda a conclusão.
 
     def test_um_segmento_so_nao_tem_teste(self):
         paineis = montar_paineis(CARTEIRA)
@@ -144,6 +204,7 @@ class TestCorrelacao(unittest.TestCase):
         self.assertEqual(c["resposta"], "Sim")
         self.assertEqual(c["forca"], "forte")
         self.assertAlmostEqual(c["r"], 1.0, places=4)
+        self.assertIn("associação, não causa", c["conclusao"])
 
     def test_todos_com_os_mesmos_servicos_nao_tem_teste(self):
         self.assertIsNone(montar_painel(CARTEIRA)["correlacao"])  # Todos com 1 serviço: não dá para medir.

@@ -1,7 +1,3 @@
-<!-- REMOVER ANTES DA ENTREGA ----------------------------------------------------------------------
-     Como testar a correção: na tela Validação, digite um valor errado e depois um certo num campo laranja.
-     A mensagem muda na hora; o campo certo mostra "✓ Certo", "Antes: ..." e "Desfazer". Depois, "Conferir de novo".
-     -------------------------------------------------------------------------------------------------- -->
 <!-- Uma linha com erro: todos os campos editáveis, com os que têm problema destacados e a mensagem logo abaixo.
      Cada campo é conferido enquanto a pessoa digita (o erro some ou muda na hora), e o campo alterado mostra o valor de antes e "Desfazer". -->
 <template>

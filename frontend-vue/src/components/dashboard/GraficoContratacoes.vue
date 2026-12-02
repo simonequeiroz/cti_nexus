@@ -1,6 +1,6 @@
 <!-- Evolução das contratações ao longo do tempo (série temporal por mês). -->
 <template>
-  <CartaoPainel titulo="Evolução das contratações" descricao="Novos clientes por mês, pela data de contratação.">
+  <CartaoPainel titulo="Evolução das contratações" descricao="Novos clientes por mês, pela data de contratação. Mês com 0 é dado real: nenhuma contratação naquele mês (toda linha aceita tem data válida; linha sem data é recusada na validação).">
     <div class="p-6">
       <GraficoBase
         tipo="linha"

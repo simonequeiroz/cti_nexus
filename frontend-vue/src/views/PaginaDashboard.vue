@@ -1,8 +1,3 @@
-<!-- REMOVER ANTES DA ENTREGA ----------------------------------------------------------------------
-     O Dashboard não calcula nada: tudo vem de GET /api/dashboard (store.carregarPainel). Se ficar parado em
-     "Carregando os números do painel…", aperte F12 > Console. "carregarPainel is not a function" = o Vite não
-     percebeu a mudança da store: Ctrl+C no terminal do front e npm run dev de novo (um servidor só, porta 5173).
-     -------------------------------------------------------------------------------------------------- -->
 <!-- Tela de dashboard: destaques, indicadores, gráficos, estatísticas e insights dos clientes LIBERADOS (não basta estarem aprovados).
      O navegador não calcula nada: tudo vem pronto do Python (analise.py + insights.py), pelo Java (GET /api/dashboard). -->
 <template>
@@ -61,37 +56,46 @@
       <p v-else-if="!painel.quantidade" class="mt-10 text-center text-regular">Nenhum cliente com esses filtros.</p>
 
       <template v-else>
-        <!-- Entrada do painel: as conclusões mais importantes antes dos gráficos. -->
-        <DestaquesInsights v-if="destaques.length" :insights="destaques" class="mt-8" />
-
-        <section aria-labelledby="titulo-indicadores" class="mt-8">
-          <h2 id="titulo-indicadores" class="sr-only">Indicadores da carteira</h2>
-          <GradeEstatisticas :itens="indicadores" class="grid-cols-2 md:grid-cols-3 xl:grid-cols-6" />
+        <!-- O painel é dividido em seções por assunto (TituloSecao), para não virar uma sequência sem fim de gráficos. -->
+        <section aria-labelledby="secao-visao-geral">
+          <TituloSecao id="secao-visao-geral" :numero="`Seção 1 de ${totalDeSecoes}`" titulo="Visão geral" descricao="As conclusões mais importantes e os números principais da carteira." />
+          <DestaquesInsights v-if="destaques.length" :insights="destaques" />
+          <h3 class="sr-only">Indicadores da carteira</h3>
+          <GradeEstatisticas :itens="indicadores" class="mt-6 grid-cols-2 md:grid-cols-3 xl:grid-cols-6" />
         </section>
 
-        <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <GraficoSegmento :segmentos="painel.porSegmento" />
-          <GraficoNivel :niveis="painel.porNivel" :total="painel.quantidade" :qui-quadrado="painel.quiQuadrado" />
-        </div>
+        <section aria-labelledby="secao-clientes">
+          <TituloSecao id="secao-clientes" :numero="`Seção 2 de ${totalDeSecoes}`" titulo="Quem são os clientes" descricao="Como a carteira se divide por segmento e por nível, e quando os clientes chegaram." />
+          <!-- Gráficos em pares, lado a lado. Sem "items-start": os dois cartões da linha ficam com a mesma altura, sem buracos. -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <GraficoSegmento :segmentos="painel.porSegmento" />
+            <GraficoNivel :niveis="painel.porNivel" :total="painel.quantidade" :qui-quadrado="painel.quiQuadrado" />
+          </div>
+          <GraficoContratacoes :meses="painel.contratacoesPorMes" class="mt-6" />
+        </section>
 
-        <GraficoContratacoes :meses="painel.contratacoesPorMes" class="mt-6" />
+        <section aria-labelledby="secao-servicos">
+          <TituloSecao id="secao-servicos" :numero="`Seção 3 de ${totalDeSecoes}`" titulo="Serviços e consultores" descricao="O que os clientes contratam e como a carteira se divide entre os consultores." />
+          <!-- Cargas antigas (sem porConsultor): o gráfico de serviços ocupa a linha toda. -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <GraficoServicos :servicos="painel.servicos" :class="{ 'lg:col-span-2': !painel.porConsultor?.length }" />
+            <GraficoConsultores v-if="painel.porConsultor?.length" :consultores="painel.porConsultor" />
+          </div>
+        </section>
 
-        <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <ListaInsights v-if="outrasConclusoes.length" titulo="Outras conclusões" :insights="outrasConclusoes" />
-          <!-- Sem outras conclusões, os dois gráficos ocupam a linha inteira, lado a lado. -->
-          <div :class="outrasConclusoes.length ? 'flex flex-col gap-6' : 'lg:col-span-2 grid grid-cols-1 lg:grid-cols-2 gap-6'">
-            <GraficoServicos :servicos="painel.servicos" />
+        <section aria-labelledby="secao-faturamento">
+          <TituloSecao id="secao-faturamento" :numero="`Seção 4 de ${totalDeSecoes}`" titulo="Faturamento" descricao="Quanto os clientes faturam, como os valores se espalham e quem está fora da curva." />
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <GraficoFaturamento :faixas="painel.histograma" />
             <GraficoDispersao :pontos="painel.dispersao" :correlacao="painel.correlacao" />
           </div>
-        </div>
+          <ResumoEstatistico :resumo="painel.resumo" :normalidade="painel.normalidade" :pontos="painel.dispersao" class="mt-6" />
+        </section>
 
-        <!-- Carteira de cada consultor ao lado das faixas de faturamento. Cargas antigas (sem porConsultor): o histograma ocupa a linha toda. -->
-        <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <GraficoConsultores v-if="painel.porConsultor?.length" :consultores="painel.porConsultor" />
-          <GraficoFaturamento :faixas="painel.histograma" :class="{ 'lg:col-span-2': !painel.porConsultor?.length }" />
-        </div>
-
-        <ResumoEstatistico :resumo="painel.resumo" :normalidade="painel.normalidade" class="mt-6" />
+        <section v-if="outrasConclusoes.length" aria-labelledby="secao-conclusoes">
+          <TituloSecao id="secao-conclusoes" :numero="`Seção 5 de ${totalDeSecoes}`" titulo="Outras conclusões" descricao="Mais conclusões geradas automaticamente a partir dos clientes filtrados, da mais para a menos importante." />
+          <ListaInsights :insights="outrasConclusoes" />
+        </section>
       </template>
 
       <!-- Fim do fluxo: responde "o que faço agora?" em vez de terminar sem saída. -->
@@ -142,6 +146,7 @@ import GraficoConsultores from '../components/dashboard/GraficoConsultores.vue'
 import ListaInsights from '../components/dashboard/ListaInsights.vue'
 import DestaquesInsights from '../components/dashboard/DestaquesInsights.vue'
 import BotaoBase from '../components/ui/BotaoBase.vue'
+import TituloSecao from '../components/ui/TituloSecao.vue'
 import { useUploadStore } from '../stores/uploadStore'
 import { useAutenticacaoStore } from '../stores/autenticacaoStore'
 import { formatarMoeda, formatarData } from '../utils/formatadores'
@@ -189,4 +194,7 @@ const foraDoPainel = computed(() => store.quantidadeLinhas
 // Insights já vêm do Python em ordem de importância: os 3 primeiros vão para o topo, o resto fica na lista (sem repetir).
 const destaques = computed(() => painel.value?.insights?.slice(0, 3) ?? [])
 const outrasConclusoes = computed(() => painel.value?.insights?.slice(3) ?? [])
+
+// A seção "Outras conclusões" só aparece se houver mais de 3 conclusões: o total de seções acompanha.
+const totalDeSecoes = computed(() => (outrasConclusoes.value.length ? 5 : 4))
 </script>

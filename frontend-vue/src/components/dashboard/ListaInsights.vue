@@ -1,35 +1,34 @@
-<!-- Insights estratégicos gerados a partir dos dados (título, descrição, tipo e prioridade). -->
+<!-- Insights estratégicos gerados a partir dos dados (título, descrição, tipo e prioridade), em cartões de duas colunas.
+     A faixa colorida à esquerda mostra a prioridade (laranja = alta, azul = média, cinza = baixa). -->
 <template>
-  <CartaoPainel :titulo="titulo" :descricao="`${insights.length} ${insights.length === 1 ? 'conclusão gerada' : 'conclusões geradas'} automaticamente a partir dos clientes filtrados.`">
-    <ul class="divide-y divide-blue-secondary/50">
-      <li v-for="insight in insights" :key="insight.titulo" class="px-6 py-4 flex gap-4">
-        <span class="mt-2 w-2 h-2 shrink-0 rounded-full" :class="COR_DA_PRIORIDADE[insight.prioridade]" aria-hidden="true"></span>
-        <div class="min-w-0">
-          <p class="font-semibold">{{ insight.titulo }}</p>
-          <p class="text-sm text-regular mt-0.5">{{ insight.descricao }}</p>
-          <p class="mt-2 flex flex-wrap gap-2">
-            <EtiquetaBase>{{ insight.tipo }}</EtiquetaBase>
-            <EtiquetaBase :cor="ETIQUETA_DA_PRIORIDADE[insight.prioridade]">Prioridade {{ insight.prioridade.toLowerCase() }}</EtiquetaBase>
-          </p>
-        </div>
-      </li>
-    </ul>
-  </CartaoPainel>
+  <ul class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <li
+      v-for="insight in insights"
+      :key="insight.titulo"
+      class="flex flex-col bg-white rounded-xl border border-blue-secondary/80 border-l-4 shadow-sm px-5 py-4"
+      :class="COR_DA_PRIORIDADE[insight.prioridade]"
+    >
+      <p class="flex flex-wrap gap-2">
+        <EtiquetaBase :cor="ETIQUETA_DA_PRIORIDADE[insight.prioridade]">Prioridade {{ insight.prioridade.toLowerCase() }}</EtiquetaBase>
+        <EtiquetaBase>{{ insight.tipo }}</EtiquetaBase>
+      </p>
+      <h3 class="mt-3 font-semibold leading-snug">{{ insight.titulo }}</h3>
+      <p class="mt-1 text-sm text-regular leading-relaxed">{{ insight.descricao }}</p>
+    </li>
+  </ul>
 </template>
 
 <script setup>
-import CartaoPainel from '../ui/CartaoPainel.vue'
 import EtiquetaBase from '../ui/EtiquetaBase.vue'
 
 defineProps({
-  insights: { type: Array, required: true }, // [{ titulo, descricao, tipo, prioridade }]
-  titulo: { type: String, default: 'O que os dados mostram' }
+  insights: { type: Array, required: true } // [{ titulo, descricao, tipo, prioridade }]
 })
 
-const COR_DA_PRIORIDADE = {
-  Alta: 'bg-orange',
-  Média: 'bg-blue-primary',
-  Baixa: 'bg-black-light'
+const COR_DA_PRIORIDADE = { // Cor da faixa da esquerda (border-l-4).
+  Alta: 'border-l-orange',
+  Média: 'border-l-blue-primary',
+  Baixa: 'border-l-black-light'
 }
 
 const ETIQUETA_DA_PRIORIDADE = {

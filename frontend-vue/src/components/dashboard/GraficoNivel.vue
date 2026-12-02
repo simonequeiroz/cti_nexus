@@ -25,7 +25,7 @@
         <li v-for="item in dados" :key="item.rotulo" class="flex items-center gap-3">
           <span class="w-3 h-3 shrink-0 rounded-full" :style="{ backgroundColor: item.cor }" aria-hidden="true"></span>
           <span class="font-medium whitespace-nowrap">{{ item.rotulo }}</span>
-          <span class="ml-auto pl-4 font-mono text-sm text-regular">{{ item.valor }}</span>
+          <span class="ml-auto pl-4 tabular-nums text-sm text-regular">{{ item.valor }}</span>
           <span class="w-12 text-right font-display font-bold">{{ item.percentual }}%</span>
         </li>
       </ul>

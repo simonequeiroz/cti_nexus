@@ -1,9 +1,3 @@
-# REMOVER ANTES DA ENTREGA ---------------------------------------------------------------
-# Como testar o pipeline: (1) python -m unittest -v  (10 testes, sem banco);
-# (2) com Python + Java + front ligados, libere uma planilha na tela Validação e confira no Neon:
-#     SELECT segmento, nivel FROM painel_lote WHERE lote_id = (SELECT MAX(id) FROM upload_lote);
-# Os gráficos analíticos (graficos.py / Matplotlib) foram tirados a pedido da professora: os gráficos são Chart.js no Dashboard.
-# ---------------------------------------------------------------------------------------
 """Pipeline de análise do CTI Nexus: o que acontece com uma carga depois que o Java manda as linhas válidas.
 
 O api.py só recebe o pedido HTTP (POST /etl) e confere a chave; quem faz o trabalho é este arquivo:

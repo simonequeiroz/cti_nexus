@@ -34,8 +34,31 @@ O CTI Nexus segue o caminho de um **ETL**:
 | Front-end | Vue 3, Vite, Tailwind CSS v4, Pinia, Chart.js, SheetJS | ✅ Funcional, com 83 testes automatizados |
 | Back-end | Java, Spring Boot, Spring Security + JWT | ✅ Funcional (login, usuários, envio da planilha, consultas do painel), com 26 testes |
 | Banco de dados | PostgreSQL (Neon) | ✅ Funcional (`backend-java/src/main/resources/schema.sql`) |
-| Análise | Python, FastAPI, Pandas | ✅ Pipeline (`main.py`): limpeza, cálculo de todo o painel, insights e gravação, com 10 testes |
-| Publicação | Vercel (front) e Render (back) | ⏳ Planejado |
+| Análise | Python, FastAPI, Pandas, SciPy | ✅ Pipeline (`main.py`): limpeza, cálculo de todo o painel, testes estatísticos, insights e gravação, com 27 testes |
+| Publicação | Vercel (front) e Render (Java e Python) | ✅ No ar: https://cti-nexus.vercel.app |
+
+📄 **Relatório do projeto** (problemática, hipóteses, decisões técnicas, integração TI/TA, nuvem, LGPD e limitações): [docs/RELATORIO.md](docs/RELATORIO.md)
+
+### 🌐 Endereços em produção
+
+| Serviço | Endereço | Hospedagem |
+|---|---|---|
+| Sistema (front-end) | https://cti-nexus.vercel.app | Vercel |
+| API Java (health check) | https://cti-nexus-api.onrender.com/api/health | Render (Docker) |
+| Serviço Python (health check) | https://cti-nexus-etl.onrender.com/health | Render |
+| Documentação da API Python | https://cti-nexus-etl.onrender.com/docs (Swagger) · https://cti-nexus-etl.onrender.com/redoc | Render |
+| Banco de dados | PostgreSQL gerenciado (região São Paulo, `sa-east-1`); sem acesso público | Neon |
+
+> No plano gratuito, os serviços do Render "dormem" depois de 15 minutos sem uso. Abra os dois health checks 5 minutos antes de usar o sistema: o primeiro acesso leva de 1 a 2 minutos.
+
+### 📚 Documentação por camada
+
+| Pasta | Papel | README |
+|---|---|---|
+| `frontend-vue/` | Telas: lê e valida a planilha no navegador, mostra relatório e painel. **Não acessa o banco** | [frontend-vue/README.md](frontend-vue/README.md) |
+| `backend-java/` | Segurança e regras: login JWT, permissões, valida de novo e chama o Python. Grava só a tabela `usuario` | [backend-java/README.md](backend-java/README.md) |
+| `analytics-python/` | Ciência de dados: limpa com Pandas, calcula estatísticas, painel e insights e grava os dados da planilha | [analytics-python/README.md](analytics-python/README.md) |
+| `docs/` | Relatório do PI, manual de deploy, como continuar em outra máquina e material de estudo | [docs/RELATORIO.md](docs/RELATORIO.md) · [docs/DEPLOY.md](docs/DEPLOY.md) |
 
 ---
 
@@ -43,7 +66,24 @@ O CTI Nexus segue o caminho de um **ETL**:
 
 Usuários (atores): **Administrador** (gerencia usuários), **Analista de Operações** (envia, corrige e libera a planilha) e **Gestor** (só vê relatório e painel).
 
+```mermaid
+flowchart LR
+    U(["Usuário<br/>(navegador)"]) --> F["Front-end<br/>Vue 3 · Vercel"]
+    F -->|"HTTPS + JSON<br/>Authorization: Bearer JWT"| J["API Java<br/>Spring Boot · Render"]
+    J -->|"POST /etl<br/>X-ETL-Key"| P["Serviço Python<br/>FastAPI + Pandas · Render"]
+    J -->|"grava só usuario<br/>lê o painel (SELECT)"| DB[("PostgreSQL<br/>Neon")]
+    P -->|"grava lote, clientes,<br/>estatísticas e painel"| DB
 ```
+
+| Camada | Pode | Não pode |
+|---|---|---|
+| Front-end | Ler e validar a planilha, mostrar telas e gráficos | Acessar o banco; decidir permissões de verdade |
+| Back-end Java | Autenticar, autorizar, validar de novo, gravar `usuario`, ler o painel | Gravar os dados da planilha |
+| Python | Limpar, calcular e gravar os dados analíticos | Ser chamado sem a `X-ETL-Key` (só o Java conhece a chave) |
+
+Caminho de cada pedido:
+
+```text
 Vue (tela) → store Pinia → service → api.js (axios + JWT) → API Java (Spring Boot) → Python (FastAPI) → PostgreSQL (Neon)
 ```
 
@@ -68,7 +108,9 @@ Vue (tela) → store Pinia → service → api.js (axios + JWT) → API Java (Sp
 
 ## 🚀 Como executar
 
-**Pré-requisitos:** Node.js 18+, Java 21 (JDK) + Maven, Python 3.11+ e um banco PostgreSQL no [Neon](https://neon.tech).
+**Pré-requisitos:** Node.js 20+, Java 21 (JDK) + Maven, Python 3.11+ e um banco PostgreSQL no [Neon](https://neon.tech).
+
+**Ordem:** banco → Python → Java → front. O banco (Neon) já fica ligado na nuvem. O Python vem antes do Java porque o Java chama o Python ao liberar uma planilha. O front vem por último porque só conversa com o Java.
 
 **1. Configuração (só na primeira vez)**
 
@@ -148,7 +190,7 @@ Os números de todos os gráficos são **calculados no Python** (`analise.py` e 
 - **Serviços mais contratados** (barras);
 - **Faturamento × nº de serviços** (dispersão);
 - **Distribuição do faturamento** (histograma);
-- **Estatísticas do faturamento**: média por segmento ou nível (barras) e tabela com média, mediana e desvio padrão;
+- **Estatísticas do faturamento**: média por segmento ou nível (barras), cartões com as **medidas de posição** (mínimo, Q1, mediana, Q3, máximo, amplitude, IQR e CV), lista dos **clientes atípicos**, **boxplot** por segmento ou nível (com dica ao passar o mouse, atípicos clicáveis e comparação em texto) e tabela com média, mediana, desvio padrão, coeficiente de variação, Q1, Q3 e amplitude;
 - **O que os dados mostram**: conclusões geradas automaticamente, com prioridade.
 
 Cada segmento tem a mesma cor em todos os gráficos. A paleta foi conferida para daltonismo, e a cor nunca aparece sozinha: sempre vem com o nome no eixo, na legenda ou numa tabela.
@@ -286,8 +328,10 @@ cti_nexus/
 │       └── composables/   # Menu lateral recolhível
 ├── backend-java/          # API Spring Boot (schema.sql do banco em src/main/resources): JWT, usuários, envio da planilha, consultas (chama o Python)
 ├── analytics-python/      # FastAPI: pipeline (main.py), limpeza, painel calculado, insights e gravação no Neon
-└── docs/                  # Como continuar em outra máquina e relatórios das atividades
+└── docs/                  # Relatório do PI, manual de deploy, como continuar em outra máquina e material de estudo
 ```
+
+Cada uma das três camadas tem o próprio README, com stack, estrutura, diagramas e mapa de arquivos.
 
 **Convenções do código:**
 - **Tudo em português:** arquivos, componentes, variáveis e comentários. Ficam em inglês só os nomes padrão do ecossistema (`App.vue`, `main.js`, as pastas `components/`, `stores/`...).
@@ -315,4 +359,7 @@ Três conjuntos de testes:
 
 ## 🗺️ Próximos passos
 
-1. **Publicação** na Vercel (front) e na Render (Java e Python).
+Veja a lista completa, com as limitações da base de dados, no [relatório](docs/RELATORIO.md#8-limitações-da-base-e-do-sistema).
+
+1. Comparar cargas ao longo do tempo (evolução da carteira mês a mês).
+2. Importar direto do sistema comercial da CTI, sem depender da planilha.

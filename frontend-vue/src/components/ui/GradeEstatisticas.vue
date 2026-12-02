@@ -13,13 +13,17 @@
       <dd class="font-display font-bold text-xl" :class="item.cor ?? (escuro ? 'text-white' : '')">
         {{ item.valor }}
       </dd>
+      <!-- Detalhe opcional embaixo do valor (ex.: o valor exato, quando o principal está arredondado). -->
+      <dd v-if="item.detalhe" class="mt-0.5 text-[11px] tabular-nums" :class="escuro ? 'text-black-light' : 'text-regular'">
+        {{ item.detalhe }}
+      </dd>
     </div>
   </dl>
 </template>
 
 <script setup>
 defineProps({
-  itens: { type: Array, required: true }, // [{ rotulo, valor, cor? }]
+  itens: { type: Array, required: true }, // [{ rotulo, valor, detalhe?, cor? }]
   escuro: { type: Boolean, default: false } // true para fundos escuros.
 })
 </script>
