@@ -1,0 +1,27 @@
+-- =====================================================================
+-- Banco de dados do CTI Nexus: PostgreSQL, hospedado no Neon.
+--
+-- O schema oficial (os CREATE TABLE) NÃO fica neste arquivo. Ele fica em:
+--     backend-java/src/main/resources/schema.sql
+--
+-- Por quê: o Spring Boot roda aquele arquivo toda vez que liga
+-- (spring.sql.init.mode=always) e cria as tabelas que ainda não existem
+-- (CREATE TABLE IF NOT EXISTS; nunca apaga dados). Assim existe um lugar
+-- só para mudar o banco: se uma tabela mudar, mude naquele arquivo.
+--
+-- As 10 tabelas e quem grava cada uma:
+--
+--   usuario           -> o Java grava (login, papéis, senha com BCrypt)
+--   upload_lote       -> o Python grava; cada planilha liberada: quem enviou, quem liberou e quando
+--   consultor         -> o Python grava; cadastro auxiliar (cada nome uma vez só)
+--   segmento          -> o Python grava; cadastro auxiliar
+--   servico           -> o Python grava; cadastro auxiliar
+--   cliente           -> o Python grava; um cliente por código
+--   contrato          -> o Python grava; quais serviços cada cliente tem
+--   estatistica_lote  -> o Python grava; estatísticas de cada carga, por segmento
+--   painel_lote       -> o Python grava; o Dashboard já calculado, um por filtro
+--   alteracao         -> o Python grava; correções feitas à mão na tela Validação
+--
+-- O Java só LÊ as tabelas da planilha, para o Dashboard e o Histórico
+-- (GET /api/dashboard e /api/uploads). O Python grava tudo numa transação só.
+-- =====================================================================
