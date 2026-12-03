@@ -27,7 +27,7 @@ O schema oficial fica em **[`backend-java/src/main/resources/schema.sql`](../bac
 
 ## Conferir depois de liberar `dados.xlsx`
 
-Rode no DBeaver ou no **SQL Editor** do Neon:
+Rode no DBeaver ou no **SQL Editor** do Neon. Mais consultas, comentadas uma a uma (cargas, clientes, contratos, o JSON do painel, as conclusões e quem corrigiu o quê), estão em [`consultas-neon.sql`](consultas-neon.sql).
 
 ```sql
 SELECT total_linhas, linhas_validas, linhas_invalidas
