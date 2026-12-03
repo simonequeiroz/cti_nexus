@@ -127,7 +127,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import EtapaTrilha from './EtapaTrilha.vue'
 import LogoMarca from '../ui/LogoMarca.vue'
 import { useAutenticacaoStore } from '../../stores/autenticacaoStore'
@@ -140,6 +140,10 @@ import { formatarPercentual } from '../../utils/formatadores' // "33.3" -> "33,3
 
 const auth = useAutenticacaoStore()
 const store = useUploadStore()
+
+// Ao abrir qualquer tela interna: busca a última carga liberada no banco, para a trilha mostrar o Dashboard com dados
+// mesmo sem planilha aberta nesta sessão. Não faz nada se já houver planilha aberta ou carga conhecida.
+onMounted(() => store.carregarDoBanco())
 const rota = useRoute() // Tela aberta agora (rota.path, ex.: '/upload').
 const router = useRouter()
 const { recolhida, alternar } = useMenuLateral()
@@ -150,6 +154,9 @@ const pedidos = computed(() => usuarios.quantidadeAguardando) // Pedidos de aces
 const textoPedidos = computed(() => `${pedidos.value} ${pedidos.value === 1 ? 'pedido aguardando' : 'pedidos aguardando'}`)
 
 const temDados = computed(() => store.quantidadeLinhas > 0) // O dado já saiu do upload e seguiu pela trilha.
+// Sem planilha aberta, mas com carga liberada no banco: as etapas dizem isso, em vez de "aguardando".
+const cargaNoBanco = computed(() => !temDados.value && store.liberada)
+const dataDaCarga = computed(() => (store.liberacao?.em ? new Date(store.liberacao.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : ''))
 
 // Estado de cada etapa calculado a partir da última planilha processada.
 const etapas = computed(() => {
@@ -162,7 +169,7 @@ const etapas = computed(() => {
     icone: 'upload',
     link: '/upload',
     estado: store.carregando ? 'processando' : erroLeitura ? 'erro' : temDados.value ? 'concluida' : 'pendente',
-    detalhe: store.carregando ? 'lendo planilha…' : erroLeitura ? (recusado ? 'arquivo recusado' : 'falha na leitura') : temDados.value ? store.nomeArquivo : 'envie a planilha'
+    detalhe: store.carregando ? 'lendo planilha…' : erroLeitura ? (recusado ? 'arquivo recusado' : 'falha na leitura') : temDados.value ? store.nomeArquivo : cargaNoBanco.value ? `carga de ${dataDaCarga.value}` : 'envie a planilha'
   }
 
   const validacao = {
@@ -170,7 +177,7 @@ const etapas = computed(() => {
     icone: 'validacao',
     link: '/validacao',
     estado: !temDados.value ? 'pendente' : invalidas ? 'alerta' : 'concluida',
-    detalhe: !temDados.value ? 'aguardando dados' : invalidas ? `${invalidas} ${invalidas === 1 ? 'linha' : 'linhas'} com erro` : 'tudo certo'
+    detalhe: !temDados.value ? (cargaNoBanco.value ? 'carga já liberada' : 'aguardando dados') : invalidas ? `${invalidas} ${invalidas === 1 ? 'linha' : 'linhas'} com erro` : 'tudo certo'
   }
 
   const relatorio = {
@@ -178,7 +185,7 @@ const etapas = computed(() => {
     icone: 'relatorio',
     link: '/relatorio',
     estado: temDados.value ? 'concluida' : 'pendente',
-    detalhe: temDados.value ? `${formatarPercentual(store.percentualValido)} de qualidade` : 'aguardando planilha'
+    detalhe: temDados.value ? `${formatarPercentual(store.percentualValido)} de qualidade` : cargaNoBanco.value ? 'carga já liberada' : 'aguardando planilha'
   }
 
   const liberados = store.quantidadeLiberados

@@ -1,6 +1,8 @@
-<!-- Histórico das planilhas conferidas nesta sessão (quem enviou, quando e o resultado). Os erros linha a linha ficam só na Validação. -->
+<!-- Histórico: as planilhas conferidas nesta visita (quem enviou, quando e o resultado) e, embaixo, as cargas já gravadas no banco.
+     As desta visita ficam só na memória do navegador; as do banco vêm de GET /api/uploads e continuam depois de recarregar.
+     Os erros linha a linha ficam só na Validação. -->
 <template>
-  <CartaoPainel titulo="Histórico de envios" descricao="Fica guardado até você recarregar ou fechar a página.">
+  <CartaoPainel titulo="Histórico de envios" descricao="As planilhas conferidas nesta visita (somem ao recarregar a página) e as cargas já liberadas, gravadas no banco.">
     <template #acoes>
       <button
         v-if="store.historico.length && auth.pode('limpar_historico')"
@@ -45,7 +47,35 @@
         </td>
       </tr>
     </TabelaDados>
-    <MensagemVazia v-else>Nenhuma planilha enviada ainda.</MensagemVazia>
+    <MensagemVazia v-else>Nenhuma planilha conferida nesta visita.</MensagemVazia>
+
+    <!-- Cargas gravadas no banco: o que foi liberado para o painel, em qualquer visita. -->
+    <template v-if="cargas.length">
+      <h3 class="px-6 pt-5 pb-2 text-xs font-mono uppercase tracking-wider text-regular border-t border-blue-secondary/60">Cargas liberadas (gravadas no banco)</h3>
+      <TabelaDados legenda="Cargas liberadas e gravadas no banco" :colunas="COLUNAS_CARGAS">
+        <tr v-for="(carga, i) in cargas" :key="carga.id">
+          <td class="pl-6 pr-4 py-2.5 font-mono whitespace-nowrap">
+            <time :datetime="dataISO(carga.criadoEm)">{{ formatarData(carga.criadoEm) }}</time>
+          </td>
+          <th scope="row" class="px-4 py-2.5 max-w-[220px] font-normal text-left">
+            <span class="block truncate" :title="carga.arquivoNome">{{ carga.arquivoNome || '—' }}</span>
+          </th>
+          <td class="px-4 py-2.5 whitespace-nowrap">{{ carga.enviadoPor?.nome ?? '—' }}</td>
+          <td class="px-4 py-2.5 whitespace-nowrap">{{ carga.aprovadoPor?.nome ?? '—' }}</td>
+          <td class="px-4 py-2.5 text-right font-mono">{{ carga.totalLinhas }}</td>
+          <td class="px-4 py-2.5 text-right font-mono text-green">{{ carga.linhasValidas }}</td>
+          <td class="px-4 py-2.5 text-right font-mono" :class="{ 'text-orange': carga.linhasInvalidas }">{{ carga.linhasInvalidas }}</td>
+          <td class="px-4 pr-6 py-2.5">
+            <EtiquetaBase v-if="i === 0" cor="bg-green/15 text-green-dark">No Dashboard</EtiquetaBase>
+            <span v-else class="text-xs text-regular">anterior</span>
+          </td>
+        </tr>
+      </TabelaDados>
+      <p class="px-6 py-3 text-xs text-regular">
+        O Dashboard mostra sempre a carga mais recente; as anteriores ficam guardadas só como histórico.
+        <template v-if="totalDeCargas > cargas.length">Mostrando as {{ cargas.length }} mais recentes de {{ totalDeCargas }}.</template>
+      </p>
+    </template>
   </CartaoPainel>
 </template>
 
@@ -58,6 +88,8 @@ import { useUploadStore } from '../../stores/uploadStore'
 import { useAutenticacaoStore } from '../../stores/autenticacaoStore'
 import { corDoStatus } from '../../constants/validacao'
 import { formatarData, formatarTamanho, formatarDuracao, formatarPercentual, dataISO } from '../../utils/formatadores'
+import { ref, computed, onMounted } from 'vue'
+import { listarCargas } from '../../services/dashboardService'
 
 const COLUNAS = [
   { rotulo: 'Data' },
@@ -72,6 +104,32 @@ const COLUNAS = [
   { rotulo: 'Ações', oculto: true }
 ]
 
+const COLUNAS_CARGAS = [
+  { rotulo: 'Data' },
+  { rotulo: 'Arquivo' },
+  { rotulo: 'Enviado por' },
+  { rotulo: 'Liberado por' },
+  { rotulo: 'Linhas', classe: 'text-right' },
+  { rotulo: 'Aprovadas', classe: 'text-right' },
+  { rotulo: 'Com erro', classe: 'text-right' },
+  { rotulo: 'Situação' }
+]
+const MAXIMO_DE_CARGAS = 5 // As mais recentes: o histórico não precisa listar todas.
+
 const store = useUploadStore()
 const auth = useAutenticacaoStore()
+
+// Cargas gravadas no banco (a mais nova primeiro). A primeira é a que o painel mostra.
+const todasAsCargas = ref([])
+const cargas = computed(() => todasAsCargas.value.slice(0, MAXIMO_DE_CARGAS))
+const totalDeCargas = computed(() => todasAsCargas.value.length)
+
+onMounted(async () => {
+  try {
+    // A data chega do banco como texto ISO; os formatadores esperam um Date.
+    todasAsCargas.value = (await listarCargas()).map(carga => ({ ...carga, criadoEm: carga.criadoEm ? new Date(carga.criadoEm) : null }))
+  } catch {
+    // Sem resposta do servidor: o histórico mostra só as planilhas desta visita.
+  }
+})
 </script>

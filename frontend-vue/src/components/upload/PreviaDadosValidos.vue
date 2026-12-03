@@ -21,7 +21,13 @@
       :total="store.quantidadeValidas"
       rotulo="Paginação dos dados válidos"
     />
-    <MensagemVazia v-if="!store.quantidadeValidas">Nenhuma linha aprovada para mostrar.</MensagemVazia>
+    <MensagemVazia v-if="!store.quantidadeValidas">
+      <template v-if="!store.quantidadeLinhas && store.liberada">
+        Nenhuma planilha aberta agora. Os {{ store.quantidadeLiberados }} clientes da última carga liberada estão no
+        <a href="#/dashboard" class="font-semibold text-blue-primary hover:underline">Dashboard</a>.
+      </template>
+      <template v-else>Nenhuma linha aprovada para mostrar.</template>
+    </MensagemVazia>
   </CartaoPainel>
 </template>
 
