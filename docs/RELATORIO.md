@@ -23,7 +23,7 @@ Esses dados são só operacionais e têm dois problemas:
 | Hipótese | Resultado no CTI Nexus |
 |---|---|
 | É possível padronizar automaticamente planilhas preenchidas de forma inconsistente, com rotinas em Python | **Confirmada.** "IND.", "industria" e "INDUSTRIA" viram "Indústria"; nomes, UF, nível, moeda, datas e listas de serviços são padronizados. A padronização acontece em três camadas: no navegador (para o usuário ver e corrigir), no Java (conferência) e no Python com Pandas (limpeza final). |
-| Um sistema web com upload e gráficos automáticos substitui a análise manual | **Confirmada para o escopo testado.** Do envio ao painel calculado leva cerca de 1 segundo. O painel traz indicadores, 8 gráficos, medidas de posição (quartis, amplitude, IQR e coeficiente de variação), boxplot por segmento e nível, lista de clientes atípicos, tabela de estatísticas e conclusões em texto. |
+| Um sistema web com upload e gráficos automáticos substitui a análise manual | **Confirmada para o escopo testado.** Do envio ao painel calculado leva cerca de 1 segundo. O painel traz indicadores, 8 gráficos (7 em Chart.js e o boxplot), medidas de posição (quartis, amplitude, IQR e coeficiente de variação), boxplot por segmento e nível, lista de clientes atípicos, tabela de estatísticas e conclusões em texto. |
 | Cruzando segmento, nível e faturamento aparecem padrões antes invisíveis | **Confirmada, com ressalvas.** O painel cruza segmento × nível (teste qui-quadrado), faturamento × nº de serviços (correlação de Pearson) e faturamento por segmento e por nível. Com a base de exemplo (36 linhas, 32 clientes válidos), os testes têm pouca força estatística (veja a seção 8). Resultado com essa base: correlação forte entre faturamento e nº de serviços (r = 0,79, p < 0,0001), que mostra associação e não causa; e nenhuma evidência suficiente de associação entre segmento e nível (qui-quadrado: χ² = 17,27, 10 graus de liberdade, p-valor por permutação = 0,0577). |
 | A solução pode ser publicada usando só ferramentas gratuitas | **Confirmada.** Vercel, Render e Neon, todos no plano gratuito. |
 
@@ -58,7 +58,7 @@ O sistema separa três coisas: os **cálculos** (feitos no Python), os **gráfic
 | **Histograma** (distribuição de faturamento) | "Distribuição do faturamento", faixas pela regra de Sturges |
 | **Boxplot** (faturamento por segmento) | "Faturamento por segmento (boxplot)", também por nível, com atípicos pela regra de Tukey. Os números vêm do Python; o desenho é feito em HTML/CSS porque o Chart.js não tem boxplot |
 | Pelo menos um teste estatístico interpretado | Três: Shapiro-Wilk (normalidade), qui-quadrado (segmento × nível) e correlação de Pearson |
-| Lista de insights estratégicos em texto simples | "O que os dados mostram" (`insights.py`), em ordem de prioridade, mais a comparação entre grupos embaixo do boxplot |
+| Lista de insights estratégicos em texto simples | "O que os dados mostram" (`insights.py`), em ordem de prioridade |
 
 ### Decisões técnicas e por que foram tomadas
 

@@ -1,7 +1,7 @@
-<!-- Estatísticas do faturamento, em cartões separados por assunto (antes era um cartão só, longo demais):
-     1) Medidas da carteira + o que elas dizem · 2) Faturamento médio por grupo | Clientes fora da curva
-     3) Boxplot por grupo + comparação · 4) Tabela por grupo + teste de normalidade.
-     O botão Segmento/Nível vale para os cartões 2, 3 e 4. -->
+<!-- Estatísticas do faturamento, em cartões separados por assunto:
+     1) Medidas da carteira + o que elas dizem · 2) Clientes fora da curva (comparando com a carteira toda)
+     3) Boxplot por grupo · 4) Tabela por grupo + teste de normalidade.
+     O botão Segmento/Nível vale para os cartões 3 e 4. -->
 <template>
   <div class="space-y-6">
     <!-- 1) Medidas da carteira. Cargas gravadas antes dos quartis existirem não têm esses números (é só liberar de novo). -->
@@ -87,6 +87,44 @@
       </div>
     </CartaoPainel>
 
+    <!-- 2) Clientes fora da curva, comparando com a carteira toda (o boxplot compara dentro de cada grupo). -->
+    <CartaoPainel v-if="temQuartis" titulo="Clientes fora da curva" descricao="Regra de Tukey, comparando com a carteira toda.">
+      <div class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div>
+          <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="rounded-lg bg-surface px-4 py-3">
+              <dt class="text-xs text-regular">Limite inferior <span class="whitespace-nowrap">(Q1 − 1,5 × IQR)</span></dt>
+              <dd class="mt-0.5 font-display font-bold text-lg tabular-nums">{{ formatarMoeda(limites.inferior) }}</dd>
+            </div>
+            <div class="rounded-lg bg-surface px-4 py-3">
+              <dt class="text-xs text-regular">Limite superior <span class="whitespace-nowrap">(Q3 + 1,5 × IQR)</span></dt>
+              <dd class="mt-0.5 font-display font-bold text-lg tabular-nums">{{ formatarMoeda(limites.superior) }}</dd>
+            </div>
+          </dl>
+          <p v-if="limites.inferior < 0" class="mt-2 text-xs text-regular">
+            O limite inferior é negativo: como não existe faturamento negativo, nenhum cliente pode ser atípico para baixo.
+          </p>
+          <p class="mt-4 text-xs text-regular">
+            Atípico não quer dizer problema: pode ser um grande contrato ou uma oportunidade. O sistema só sinaliza para análise.
+          </p>
+        </div>
+
+        <div>
+          <ul v-if="total.atipicos.length" class="space-y-2">
+            <li v-for="cliente in total.atipicos" :key="cliente.rotulo" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-orange/40 bg-orange/5 px-4 py-2.5">
+              <span class="flex items-center gap-2.5 font-medium">
+                <span class="w-2.5 h-2.5 rounded-full bg-orange" aria-hidden="true"></span>{{ cliente.rotulo }}
+              </span>
+              <span class="text-sm tabular-nums whitespace-nowrap">{{ formatarMoeda(cliente.valor) }}
+                <span class="ml-1 text-xs font-semibold text-orange-dark">{{ cliente.valor > limites.superior ? 'acima' : 'abaixo' }}</span>
+              </span>
+            </li>
+          </ul>
+          <p v-else class="text-sm">Nenhum: todos os clientes estão dentro dos limites.</p>
+        </div>
+      </div>
+    </CartaoPainel>
+
     <!-- Escolha do agrupamento: vale para tudo daqui para baixo. -->
     <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white border border-blue-secondary/80 px-5 py-3">
       <p class="text-sm"><span class="font-semibold">Comparar os grupos por</span> <span class="text-regular">— vale para os cartões abaixo</span></p>
@@ -105,57 +143,7 @@
       </div>
     </div>
 
-    <!-- 2) Média por grupo ao lado dos clientes fora da curva (alturas parecidas). -->
-    <div class="grid grid-cols-1 gap-6" :class="{ 'lg:grid-cols-2': temQuartis }">
-      <CartaoPainel :titulo="`Faturamento médio por ${nomeDoAgrupamento}`" descricao="Quanto fatura, em média, um cliente de cada grupo.">
-        <div class="p-6">
-          <GraficoBase
-            :dados="dados"
-            nome-serie="Faturamento médio"
-            :descricao="`Faturamento médio anual por ${nomeDoAgrupamento}`"
-            titulo-y="Faturamento médio"
-            :formatar-valor="valor => formatarMoeda(valor, true)"
-            :formatar-eixo="valor => formatarMoeda(valor, true)"
-            :cores="linhas.map(l => l.cor)"
-          />
-        </div>
-      </CartaoPainel>
-
-      <CartaoPainel v-if="temQuartis" titulo="Clientes fora da curva" descricao="Regra de Tukey, comparando com a carteira toda.">
-        <div class="p-6">
-          <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="rounded-lg bg-surface px-4 py-3">
-              <dt class="text-xs text-regular">Limite inferior <span class="whitespace-nowrap">(Q1 − 1,5 × IQR)</span></dt>
-              <dd class="mt-0.5 font-display font-bold text-lg tabular-nums">{{ formatarMoeda(limites.inferior) }}</dd>
-            </div>
-            <div class="rounded-lg bg-surface px-4 py-3">
-              <dt class="text-xs text-regular">Limite superior <span class="whitespace-nowrap">(Q3 + 1,5 × IQR)</span></dt>
-              <dd class="mt-0.5 font-display font-bold text-lg tabular-nums">{{ formatarMoeda(limites.superior) }}</dd>
-            </div>
-          </dl>
-          <p v-if="limites.inferior < 0" class="mt-2 text-xs text-regular">
-            O limite inferior é negativo: como não existe faturamento negativo, nenhum cliente pode ser atípico para baixo.
-          </p>
-
-          <ul v-if="total.atipicos.length" class="mt-5 space-y-2">
-            <li v-for="cliente in total.atipicos" :key="cliente.rotulo" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-orange/40 bg-orange/5 px-4 py-2.5">
-              <span class="flex items-center gap-2.5 font-medium">
-                <span class="w-2.5 h-2.5 rounded-full bg-orange" aria-hidden="true"></span>{{ cliente.rotulo }}
-              </span>
-              <span class="text-sm tabular-nums whitespace-nowrap">{{ formatarMoeda(cliente.valor) }}
-                <span class="ml-1 text-xs font-semibold text-orange-dark">{{ cliente.valor > limites.superior ? 'acima' : 'abaixo' }}</span>
-              </span>
-            </li>
-          </ul>
-          <p v-else class="mt-5 text-sm">Nenhum: todos os clientes estão dentro dos limites.</p>
-          <p class="mt-4 text-xs text-regular">
-            Atípico não quer dizer problema: pode ser um grande contrato ou uma oportunidade. O sistema só sinaliza para análise.
-          </p>
-        </div>
-      </CartaoPainel>
-    </div>
-
-    <!-- 3) Boxplot por grupo + comparação em quadros (texto escrito pelo Python). Cargas antigas, sem bigodes, não mostram. -->
+    <!-- 3) Boxplot por grupo. Cargas antigas, sem bigodes, não mostram. -->
     <CartaoPainel
       v-if="temBoxplot"
       :titulo="`Faturamento por ${nomeDoAgrupamento} (boxplot)`"
@@ -173,12 +161,6 @@
           do cartão "Clientes fora da curva", que compara com a carteira toda.
         </p>
       </div>
-      <ul v-if="comparacao.length" class="px-6 pb-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        <li v-for="item in comparacao" :key="item.texto" class="rounded-xl border border-blue-secondary/80 bg-surface/60 px-4 py-3">
-          <p v-if="item.titulo" class="text-xs font-semibold uppercase tracking-wide text-blue-primary">{{ item.titulo }}</p>
-          <p class="mt-1 text-sm leading-relaxed">{{ item.texto }}</p>
-        </li>
-      </ul>
     </CartaoPainel>
 
     <!-- 4) Tabela por grupo + teste de normalidade (Shapiro-Wilk). -->
@@ -212,7 +194,6 @@
 import { ref, computed } from 'vue'
 import CartaoPainel from '../ui/CartaoPainel.vue'
 import TabelaDados from '../ui/TabelaDados.vue'
-import GraficoBase from './GraficoBase.vue'
 import ResultadoTeste from './ResultadoTeste.vue'
 import GraficoBoxplot from './GraficoBoxplot.vue'
 import { formatarMoeda, formatarPercentual } from '../../utils/formatadores'
@@ -284,19 +265,6 @@ const pontosDoAgrupamento = computed(() => {
     .map(p => ({ rotulo: p.rotulo, valor: p.faturamento, grupo: porNivel ? `Nível ${p.nivel}` : p.segmento }))
 })
 
-// Frases do Python no formato "Título: texto" viram quadros com título. Sem esse formato, só o texto.
-const comparacao = computed(() => {
-  const frases = (agrupamento.value === 'nivel_cliente' ? props.resumo.comparacaoNivel : props.resumo.comparacaoSegmento) ?? []
-  return frases.map(frase => {
-    const corte = frase.indexOf(': ')
-    return corte > 2 && corte <= 32
-      ? { titulo: frase.slice(0, corte), texto: capitalizar(frase.slice(corte + 2)) }
-      : { titulo: '', texto: frase }
-  })
-})
-
-const capitalizar = texto => texto.charAt(0).toUpperCase() + texto.slice(1)
-
 // Interpretação do Python vem num parágrafo só: aqui vira uma frase por tópico.
 // Corta em ". " seguido de letra maiúscula ou número (o ponto de "R$ 1.470.000,00" não tem espaço depois).
 const NUMERO_EM_DESTAQUE = /(-?R\$\s?[\d.]+,\d{2}|\d+(?:,\d+)?%)/
@@ -329,5 +297,4 @@ const limites = computed(() => {
   }
 })
 
-const dados = computed(() => linhas.value.map(l => ({ rotulo: l.nome, valor: l.media })))
 </script>

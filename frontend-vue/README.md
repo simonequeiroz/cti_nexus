@@ -51,7 +51,7 @@ Interface web do CTI Nexus, feita em **Vue 3**. É a camada que o usuário vê: 
 | **Corrigir as linhas com erro** na própria tela e revalidar | `PaginaValidacao` |
 | **Relatório de qualidade:** erros por tipo e por campo, ajustes automáticos, exportação em CSV | `PaginaRelatorio` |
 | **Enviar só as linhas válidas** para a API (`POST /api/uploads/validadas`) | `uploadStore.liberarParaPainel` → `uploadService` |
-| **Painel:** indicadores, 8 gráficos, medidas de posição (quartis, amplitude, CV), boxplot, clientes atípicos, testes estatísticos e insights, com filtro por segmento e nível | `PaginaDashboard` + `components/dashboard/` |
+| **Painel:** indicadores, 8 gráficos (7 em Chart.js e o boxplot), medidas de posição (quartis, amplitude, CV), boxplot, clientes atípicos, testes estatísticos e insights, com filtro por segmento e nível | `PaginaDashboard` + `components/dashboard/` |
 | **Gestão de contas** (só administrador): aprovar pedidos, editar, desativar, definir senha temporária | `PaginaUsuarios` + `usuariosStore` |
 | **Mostrar cada tela só para quem tem permissão** | `router/index.js` + `constants/permissoes.js` |
 
@@ -129,7 +129,7 @@ Exemplo do envio de planilha:
 ## Princípios aplicados
 
 - **Separação de responsabilidades:** a tela mostra; a store guarda o estado e orquestra; o service conversa com a API; as regras ficam em `utils/` como **funções puras** (recebem dados, devolvem resultado, sem Vue nem Pinia). Por isso as regras são testadas sem abrir o navegador.
-- **Componentização:** cada tela (`views/`) é montada com componentes pequenos e reutilizáveis. As peças genéricas ficam em `components/ui/` (`BotaoBase`, `CampoTexto`, `TabelaDados`, `Paginacao`...), e os 8 gráficos usam o mesmo `GraficoBase.vue`, que cria e destrói o Chart.js.
+- **Componentização:** cada tela (`views/`) é montada com componentes pequenos e reutilizáveis. As peças genéricas ficam em `components/ui/` (`BotaoBase`, `CampoTexto`, `TabelaDados`, `Paginacao`...), e os 7 gráficos em Chart.js usam o mesmo `GraficoBase.vue`, que cria e destrói o Chart.js.
 - **Estado centralizado (Pinia):** quem está logado, a planilha em validação e a lista de usuários ficam numa store. Assim, a planilha carregada no Upload continua disponível na Validação, no Relatório e no Painel, sem passar dados de tela em tela.
 - **Permissão, não papel:** telas e botões perguntam `auth.pode('corrigir_dados')`, nunca "é analista?". As listas de `constants/permissoes.js` usam os mesmos códigos do `Papel.java`.
 - **Configuração fora do código:** o endereço da API vem de `VITE_API_URL`. O mesmo código roda no PC e na Vercel.
@@ -168,9 +168,9 @@ Exemplo do envio de planilha:
 | Arquivo | Papel |
 |---|---|
 | `views/PaginaDashboard.vue` | Monta o painel com filtros, indicadores, gráficos e insights |
-| `components/dashboard/GraficoBase.vue` | Cria o Chart.js; usado pelos 8 gráficos (`GraficoSegmento`, `GraficoNivel`, `GraficoFaturamento`, `GraficoContratacoes`, `GraficoServicos`, `GraficoDispersao`, `GraficoConsultores` e o gráfico do `ResumoEstatistico`) |
+| `components/dashboard/GraficoBase.vue` | Cria o Chart.js; usado pelos 7 gráficos em Chart.js (`GraficoSegmento`, `GraficoNivel`, `GraficoFaturamento`, `GraficoContratacoes`, `GraficoServicos`, `GraficoDispersao` e `GraficoConsultores`) |
 | `components/dashboard/GraficoBoxplot.vue` | Boxplot horizontal desenhado com HTML e CSS (o Chart.js não tem esse tipo): ordenado pela mediana, dica em linguagem de negócio, atípicos clicáveis, opção de ocultar atípicos e tabela para leitores de tela |
-| `components/dashboard/ResumoEstatistico.vue` | Gráfico de média por grupo, boxplot, cartões com quartis, amplitude, IQR e CV, lista de clientes atípicos e tabela por grupo |
+| `components/dashboard/ResumoEstatistico.vue` | Régua dos quartis com amplitude, IQR e CV, clientes fora da curva (carteira toda), boxplot e tabela por grupo |
 | `components/dashboard/ResultadoTeste.vue`, `ListaInsights.vue`, `DestaquesInsights.vue`, `FiltrosDashboard.vue` | Indicadores, testes estatísticos, conclusões e filtros |
 | `services/dashboardService.js` | `buscarPainel(segmento, nivel)` e `listarCargas()` |
 | `constants/cores.js` | Cores fixas por segmento e nível, testadas para daltonismo |

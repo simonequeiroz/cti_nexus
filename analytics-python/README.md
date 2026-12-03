@@ -180,7 +180,7 @@ O Python não descarta linhas em silêncio: se algo passou pelas duas validaçõ
 | Indicadores | Quantidade de clientes, faturamento total, média, mediana, desvio padrão, serviços por cliente | `montar_painel` |
 | Medidas por grupo | Do faturamento **por segmento**, **por nível** e da carteira toda: quantidade, média, mediana, desvio padrão, **coeficiente de variação**, **mínimo, Q1, Q3, máximo, amplitude e IQR** | `_resumo_por`, `_resumo` |
 | Atípicos e boxplot | Clientes fora da curva (nome e valor) pela regra de Tukey, limites e bigodes (menor e maior valor que não é atípico) | `_resumo` |
-| Comparação entre grupos | Frases para o boxplot: maior valor típico, grupo mais e menos previsível (CV), grupos pequenos demais (menos de 5 clientes) e alerta de assimetria (média 20%+ acima da mediana) | `comparar_grupos` |
+| Comparação entre grupos | Frases gravadas no painel (o Dashboard não as mostra mais: o boxplot e a tabela já trazem a comparação): maior valor típico, grupo mais e menos previsível (CV), grupos pequenos demais (menos de 5 clientes) e alerta de assimetria (média 20%+ acima da mediana) | `comparar_grupos` |
 | Tabela por segmento (banco) | Quantidade, total, média, mediana e desvio padrão, mais a linha "Todos" | `estatisticas_por_segmento` |
 | Frequências (dados categóricos) | Clientes por segmento (com %), por nível A/B/C (com %), por consultor (com faturamento somado), serviços mais contratados | `contar`, `_por_consultor` |
 | Série temporal | Contratações por mês, do primeiro ao último mês, incluindo meses sem nenhuma (0) | `_contratacoes_por_mes` |
