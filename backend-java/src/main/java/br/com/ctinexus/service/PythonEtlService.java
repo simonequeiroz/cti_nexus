@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClientResponseException;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 // A ponte com o Python (slide "PythonEtlService"): faz POST /etl com as linhas válidas.
 // O Java não grava nada da planilha: quem limpa, calcula e grava no banco é o analytics-python/api.py.
@@ -26,15 +27,33 @@ public class PythonEtlService {
     private final RestClient http;   // Cliente HTTP do Spring (faz a chamada e converte o Map em JSON sozinho).
     private final String url;        // Ex.: http://localhost:8000/etl
     private final String chave;      // Chave combinada com o Python (cabeçalho X-ETL-Key).
+    private final String urlSaude;   // Ex.: http://localhost:8000/health (para acordar o Python).
 
     public PythonEtlService(@Value("${etl.url}") String url, @Value("${etl.chave}") String chave) {
         this.url = url;
-        this.chave = chave == null ? "" : chave;
+        // strip(): tira espaços e quebras de linha das pontas. Um espaço colado sem querer no Render dava erro 401.
+        this.chave = chave == null ? "" : chave.strip();
+        this.urlSaude = url.replaceFirst("/etl/?$", "/health");
         var fabrica = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5)) // Python desligado: desiste em 5 s.
                 .build());
         fabrica.setReadTimeout(Duration.ofMinutes(5)); // Gravar 20 mil linhas no Neon pode demorar.
         this.http = RestClient.builder().requestFactory(fabrica).build();
+    }
+
+    /**
+     * Acorda o Python sem esperar a resposta. No Render gratuito ele "dorme" depois de 15 min parado
+     * e leva quase 1 minuto para ligar. Chamado no login e ao abrir uma planilha, para ele já estar
+     * acordado quando a pessoa clicar em Liberar.
+     */
+    public void acordar() {
+        CompletableFuture.runAsync(() -> {
+            try {
+                http.get().uri(urlSaude).retrieve().toBodilessEntity();
+            } catch (Exception e) {
+                log.warn("Não deu para acordar o Python em {}: {}", urlSaude, e.getMessage());
+            }
+        });
     }
 
     /** Envia a carga ao Python e devolve a resposta dele (ex.: { "loteId": 12, "clientesGravados": 5 }). */
@@ -52,6 +71,11 @@ public class PythonEtlService {
 
         } catch (RestClientResponseException e) { // O Python respondeu, mas com erro -> 502.
             log.error("Python respondeu {}: {}", e.getStatusCode().value(), e.getResponseBodyAsString());
+            if (e.getStatusCode().value() == 401) { // O Python recusou a chave: a ETL_CHAVE dos dois serviços está diferente.
+                throw new RegraDeNegocioException(HttpStatus.BAD_GATEWAY,
+                        "Os clientes não foram gravados: a chave ETL_CHAVE do Java e a do Python estão diferentes. "
+                        + "No Render, coloque o mesmo valor nos dois serviços (sem espaços) e tente de novo.");
+            }
             throw new RegraDeNegocioException(HttpStatus.BAD_GATEWAY,
                     "O serviço de análise não conseguiu gravar os clientes (erro " + e.getStatusCode().value() + "). Tente de novo.");
         } catch (ResourceAccessException e) {     // Não deu para falar com o Python (desligado) -> 503.

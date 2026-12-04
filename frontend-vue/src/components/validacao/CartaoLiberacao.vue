@@ -26,6 +26,10 @@
       <p v-if="podeLiberar && store.edicoesPendentes" class="mt-1 text-sm text-orange-dark">
         Clique em <strong>Conferir de novo</strong> antes de liberar, para as correções valerem.
       </p>
+      <!-- Gravação demorando: no Render gratuito o serviço de análise pode estar ligando. -->
+      <p v-if="store.enviando && demorando" role="status" class="mt-1 text-sm text-blue-primary font-medium">
+        Ligando o serviço de análise e gravando os clientes. Pode levar até 1 minuto: não feche esta tela.
+      </p>
       <p v-if="mensagem" role="status" class="mt-1 text-sm text-green-dark font-medium">{{ mensagem }}</p>
       <!-- Erro ao salvar (ex.: servidor desligado): a liberação não acontece e dá para tentar de novo. -->
       <p v-if="erro" role="alert" class="mt-1 text-sm text-orange-dark font-medium">{{ erro }}</p>
@@ -46,7 +50,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import BotaoBase from '../ui/BotaoBase.vue'
 import { useUploadStore } from '../../stores/uploadStore'
 import { useAutenticacaoStore } from '../../stores/autenticacaoStore'
@@ -63,6 +67,9 @@ const ESTILO = {
 
 const mensagem = ref('') // Confirmação depois de liberar.
 const erro = ref('') // Problema ao salvar (a liberação não aconteceu).
+const demorando = ref(false) // Passou de 5 s salvando: mostra o aviso de que o serviço pode estar ligando.
+let relogio = null
+onUnmounted(() => clearTimeout(relogio))
 
 const podeLiberar = computed(() => auth.pode('aprovar_carga'))
 
@@ -89,7 +96,11 @@ function textoLinhas(quantidade) {
 async function liberar() {
   mensagem.value = ''
   erro.value = ''
+  demorando.value = false
+  relogio = setTimeout(() => { demorando.value = true }, 5000)
   const resultado = await store.liberarParaPainel()
+  clearTimeout(relogio)
+  demorando.value = false
   if (!resultado.ok) {
     erro.value = resultado.mensagem
     return

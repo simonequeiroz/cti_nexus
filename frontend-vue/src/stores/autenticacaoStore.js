@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { PAPEIS, temPermissao, telaInicial } from '../constants/permissoes'
 import { entrar, buscarUsuarioLogado, esqueciSenha, trocarSenha as trocarSenhaNaApi } from '../services/autenticacaoService' // Rotas /auth da API.
 import { usuarioDaApi, mensagemDeErro, errosDeCampo } from '../utils/usuarioApi'
+import { acordarAnalise } from '../services/uploadService' // Acorda o Python no Render logo depois do login.
 import { validarTrocaSenha } from '../utils/validacaoUsuario'
 
 // Login pela API do Spring (services/autenticacaoService.js): POST /auth/login devolve o token (o "crachá") e os dados do usuário.
@@ -74,6 +75,7 @@ export const useAutenticacaoStore = defineStore('auth', () => {
     try {
       const resposta = await entrar(email.trim(), senha) // POST /auth/login → { token, tipo, usuario }
       guardarSessao(resposta.token, resumo(resposta.usuario))
+      acordarAnalise() // Adianta: quando a pessoa for liberar uma planilha, o Python já está ligado.
       return true
     } catch (e) {
       erro.value = mensagemDeErro(e) // Ex.: "E-mail ou senha incorretos." ou "pedido ainda não foi aprovado".

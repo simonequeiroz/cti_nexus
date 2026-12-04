@@ -31,7 +31,7 @@ Diário do que foi feito e passo a passo para montar e ligar o sistema em qualqu
 - **Back-end:** `UploadController`, `UploadService`, `ClienteValidacaoService`, `Padronizacao`, `Colunas`, `PythonEtlService`, `ConsultaCargaService`, `ClienteController`, `SaudeController` e `schema.sql` com as 8 tabelas da aula.
 - **Python** (`analytics-python/`): `api.py` (FastAPI, `POST /etl`), `limpeza.py` (Pandas), `analise.py` (estatísticas por segmento) e `banco.py` (grava numa transação só).
 - **Front:** `services/uploadService.js`. O botão **Liberar** espera o servidor gravar, e o Dashboard busca a última carga no banco.
-- **Neon:** as tabelas antigas de um exercício anterior (cliente, consultor, contrato, servico, insight, telemetria) foram **renomeadas** para `antigo_*`. Nada foi apagado.
+- **Neon:** as tabelas antigas de um exercício anterior (cliente, consultor, contrato, servico, insight, telemetria) foram renomeadas para `antigo_*` e **apagadas em 04/12/2026** (tinham 1 linha de teste cada; nenhuma parte do projeto as usava). O banco ficou só com as 10 tabelas do CTI Nexus.
 - **Testes:** `mvn test` com 13 testes e `npm test` com 76.
 
 ### 09/11/2026: código digitado na correção não pode repetir

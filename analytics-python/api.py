@@ -18,7 +18,9 @@ load_dotenv()  # Lê o arquivo .env desta pasta (DATABASE_URL e ETL_CHAVE). Ele 
 
 from main import processar_carga  # noqa: E402  (depois do load_dotenv de propósito)
 
-ETL_CHAVE = os.getenv("ETL_CHAVE", "")  # Mesma chave do backend-java/.env: só o nosso Java consegue gravar.
+# Mesma chave do backend-java/.env: só o nosso Java consegue gravar.
+# strip(): tira espaços e quebras de linha das pontas (um espaço colado sem querer no Render dava erro 401).
+ETL_CHAVE = os.getenv("ETL_CHAVE", "").strip()
 
 
 # ===== Formato do JSON que o Java manda (o mesmo Map do UploadService.java) =====
@@ -69,7 +71,7 @@ def saude():
 @app.post("/etl")
 def etl(pedido: PedidoEtl, x_etl_key: str | None = Header(default=None)):
     """Recebe a carga do Java, confere a chave e entrega para o pipeline (main.py). Responde 200 com o id do lote."""
-    if ETL_CHAVE and not secrets.compare_digest(x_etl_key or "", ETL_CHAVE):
+    if ETL_CHAVE and not secrets.compare_digest((x_etl_key or "").strip(), ETL_CHAVE):
         raise HTTPException(status_code=401, detail="Chave do ETL inválida.")
     if not pedido.linhas:
         raise HTTPException(status_code=400, detail="Nenhuma linha para gravar.")

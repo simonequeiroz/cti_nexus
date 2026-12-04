@@ -6,7 +6,7 @@ import { validarLinhas } from '../utils/validacao'
 import { texto, normalizarCodigo } from '../utils/normalizacao'
 import { contarPor } from '../utils/estatistica'
 import { mensagemDeErro } from '../utils/usuarioApi'
-import { enviarClientesValidados, listarCodigosCadastrados } from '../services/uploadService' // Envio da planilha: POST /uploads/validadas e GET /clientes/codigos.
+import { enviarClientesValidados, listarCodigosCadastrados, acordarAnalise } from '../services/uploadService' // Envio da planilha: POST /uploads/validadas e GET /clientes/codigos.
 import { buscarPainel, listarCargas } from '../services/dashboardService' // Painel: GET /dashboard (calculado no Python) e GET /uploads.
 import { useAutenticacaoStore } from './autenticacaoStore'
 
@@ -188,6 +188,7 @@ export const useUploadStore = defineStore('upload', () => {
   async function processarArquivo() { // Executa a leitura e a validação, nessa ordem.
     if (!arquivo.value) return
 
+    acordarAnalise() // Acorda o Python no Render enquanto a pessoa confere a planilha (ele dorme depois de 15 min parado).
     limparResultado() // Conferir de novo relê o arquivo original: correções, alterações e liberação anteriores deixam de valer.
     carregando.value = true
     statusValidacao.value = 'Conferindo'
