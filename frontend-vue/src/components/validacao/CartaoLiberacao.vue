@@ -14,9 +14,12 @@
           <template v-if="store.quantidadeInvalidas">{{ textoLinhas(store.quantidadeInvalidas) }} com erro {{ store.quantidadeInvalidas === 1 ? 'fica' : 'ficam' }} de fora até {{ store.quantidadeInvalidas === 1 ? 'ser corrigida' : 'serem corrigidas' }}.</template>
         </template>
         <template v-else-if="estado === 'liberada'">
-          Liberada por <strong class="text-black-dark">{{ store.liberacao.por?.nome ?? '—' }}</strong> em
-          <time :datetime="dataISO(store.liberacao.em)">{{ formatarData(store.liberacao.em) }}</time> ·
-          {{ textoClientes(store.liberacao.quantidade) }} no painel.
+          <span class="block">{{ textoClientes(store.liberacao.quantidade) }} {{ store.liberacao.quantidade === 1 ? 'gravado' : 'gravados' }} no banco e no painel.</span>
+          <!-- Quem liberou fica registrado (upload_lote.aprovado_por): é a trilha de auditoria. -->
+          <span class="block">
+            Liberada por <strong class="text-black-dark">{{ store.liberacao.por?.nome ?? '—' }}</strong> em
+            <time :datetime="dataISO(store.liberacao.em)">{{ formatarData(store.liberacao.em) }}</time>.
+          </span>
         </template>
         <template v-else>
           Houve correções depois da liberação de <time :datetime="dataISO(store.liberacao.em)">{{ formatarData(store.liberacao.em) }}</time>.
@@ -30,7 +33,7 @@
       <p v-if="store.enviando && demorando" role="status" class="mt-1 text-sm text-blue-primary font-medium">
         Ligando o serviço de análise e gravando os clientes. Pode levar até 1 minuto: não feche esta tela.
       </p>
-      <p v-if="mensagem" role="status" class="mt-1 text-sm text-green-dark font-medium">{{ mensagem }}</p>
+      <p v-if="mensagem" role="status" class="mt-1 text-sm text-orange-dark font-medium">{{ mensagem }}</p>
       <!-- Erro ao salvar (ex.: servidor desligado): a liberação não acontece e dá para tentar de novo. -->
       <p v-if="erro" role="alert" class="mt-1 text-sm text-orange-dark font-medium">{{ erro }}</p>
     </div>
@@ -65,7 +68,7 @@ const ESTILO = {
   desatualizada: 'border-orange/40 bg-orange/10'
 }
 
-const mensagem = ref('') // Confirmação depois de liberar.
+const mensagem = ref('') // Só aparece se algum cliente foi recusado na conferência final do servidor.
 const erro = ref('') // Problema ao salvar (a liberação não aconteceu).
 const demorando = ref(false) // Passou de 5 s salvando: mostra o aviso de que o serviço pode estar ligando.
 let relogio = null
@@ -106,8 +109,9 @@ async function liberar() {
     return
   }
   const recusados = resultado.rejeitadas
+  // Deu tudo certo: o próprio cartão já mostra quantos clientes foram gravados e quem liberou (sem repetir).
   mensagem.value = recusados.length
-    ? `Clientes salvos. ${textoClientes(recusados.length)} não ${recusados.length === 1 ? 'passou' : 'passaram'} na conferência final e ${recusados.length === 1 ? 'ficou' : 'ficaram'} de fora: ${recusados.map(r => `linha ${r.linha} (${r.motivo})`).join('; ')}.`
-    : 'Pronto: os clientes foram salvos e o painel já mostra estes clientes.'
+    ? `${textoClientes(recusados.length)} não ${recusados.length === 1 ? 'passou' : 'passaram'} na conferência final e ${recusados.length === 1 ? 'ficou' : 'ficaram'} de fora: ${recusados.map(r => `linha ${r.linha} (${r.motivo})`).join('; ')}.`
+    : ''
 }
 </script>
