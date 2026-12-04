@@ -29,11 +29,14 @@
       <p v-if="podeLiberar && store.edicoesPendentes" class="mt-1 text-sm text-orange-dark">
         Clique em <strong>Conferir de novo</strong> antes de liberar, para as correções valerem.
       </p>
-      <!-- Gravação demorando: no Render gratuito o serviço de análise pode estar ligando. -->
+      <!-- Gravação em andamento: com os serviços acordados leva segundos, então mostra só o contador.
+           Passou de 30 s, o serviço de análise provavelmente estava dormindo (Render gratuito): explica a espera. -->
       <!-- O contador fica fora do role="status": senão o leitor de tela anunciaria a mensagem a cada segundo. -->
       <p v-if="store.enviando && demorando" class="mt-1 text-sm text-blue-primary font-medium">
-        <span role="status">Ligando o serviço de análise e gravando os clientes. No servidor gratuito pode levar até 3 minutos: não feche esta tela.</span>
-        <span class="block mt-0.5 font-normal tabular-nums" aria-hidden="true">Aguardando há {{ tempoDecorrido }}…</span>
+        <span role="status">{{ servicoLigando
+          ? 'O serviço de análise estava desligado e está ligando. No servidor gratuito pode levar até 3 minutos: não feche esta tela.'
+          : 'Gravando os clientes…' }}</span>
+        <span class="block mt-0.5 font-normal tabular-nums" aria-hidden="true">Aguardando há {{ tempoDecorrido }}</span>
       </p>
       <p v-if="mensagem" role="status" class="mt-1 text-sm text-orange-dark font-medium">{{ mensagem }}</p>
       <!-- Erro ao salvar (ex.: servidor desligado): a liberação não acontece e dá para tentar de novo. -->
@@ -77,6 +80,9 @@ const segundos = ref(0) // Há quanto tempo está salvando (contador do aviso).
 let relogio = null
 let contador = null
 onUnmounted(() => { clearTimeout(relogio); clearInterval(contador) })
+
+// Mais de 30 s gravando: o serviço de análise provavelmente estava dormindo e está ligando.
+const servicoLigando = computed(() => segundos.value >= 30)
 
 // Ex.: "45 s" ou "1 min 05 s".
 const tempoDecorrido = computed(() => {
