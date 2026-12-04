@@ -154,8 +154,17 @@ class TestConsultor(unittest.TestCase):
         tabela = clientes(*linhas)
         tabela["consultor"] = ["Bruno", "Ana", "Ana"]  # Ana atende 2 clientes; Bruno, 1.
         por_consultor = montar_painel(tabela)["porConsultor"]
-        self.assertEqual(por_consultor[0], {"nome": "Ana", "quantidade": 2, "faturamento": 250})
-        self.assertEqual(por_consultor[1], {"nome": "Bruno", "quantidade": 1, "faturamento": 100})
+        self.assertEqual(por_consultor[0], {"nome": "Ana", "quantidade": 2, "faturamento": 250,
+                                           "porNivel": {"A": 0, "B": 1, "C": 1}})
+        self.assertEqual(por_consultor[1], {"nome": "Bruno", "quantidade": 1, "faturamento": 100,
+                                           "porNivel": {"A": 1, "B": 0, "C": 0}})
+
+    def test_carteira_de_cada_consultor_por_nivel_sempre_com_a_b_c(self):
+        carteira = CARTEIRA.assign(consultor=["Ana Souza"] * 6 + ["Marcos Reis"] * 2)
+        por_consultor = {c["nome"]: c for c in montar_painel(carteira)["porConsultor"]}
+        self.assertEqual(por_consultor["Ana Souza"]["porNivel"], {"A": 3, "B": 3, "C": 0})
+        self.assertEqual(por_consultor["Marcos Reis"]["porNivel"], {"A": 1, "B": 1, "C": 0})
+        self.assertEqual(por_consultor["Ana Souza"]["quantidade"], sum(por_consultor["Ana Souza"]["porNivel"].values()))
 
 
 class TestQuiQuadrado(unittest.TestCase):
@@ -208,6 +217,25 @@ class TestCorrelacao(unittest.TestCase):
 
     def test_todos_com_os_mesmos_servicos_nao_tem_teste(self):
         self.assertIsNone(montar_painel(CARTEIRA)["correlacao"])  # Todos com 1 serviço: não dá para medir.
+
+
+class TestLimpezaServicos(unittest.TestCase):
+    def test_virgula_separa_servicos_e_maiusculas_viram_a_grafia_mais_usada(self):
+        from limpeza import preparar_clientes
+        base = {"codigo_cliente": "CTI001", "nome_cliente": "A", "consultor": "Ana Souza", "segmento": "Indústria",
+                "nivel_cliente": "A", "faturamento_anual": "100.00", "data_contratacao": "2025-01-15"}
+        tabela = preparar_clientes([
+            {**base, "servicos_contratados": "Link Empresarial;MPLS"},
+            {**base, "codigo_cliente": "CTI002", "servicos_contratados": "Link Empresarial"},
+            {**base, "codigo_cliente": "CTI003", "servicos_contratados": "internet dedicada, link empresarial"},
+            {**base, "codigo_cliente": "CTI004", "servicos_contratados": "Internet Dedicada;Internet Dedicada"},
+        ])
+        self.assertEqual(tabela["servicos"].tolist(), [
+            ["Link Empresarial", "MPLS"],
+            ["Link Empresarial"],
+            ["Internet Dedicada", "Link Empresarial"],
+            ["Internet Dedicada"],  # Repetido no mesmo cliente conta uma vez só.
+        ])
 
 
 if __name__ == "__main__":

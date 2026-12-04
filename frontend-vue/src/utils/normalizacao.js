@@ -86,9 +86,12 @@ export function normalizarMoeda(valor) { // Ex.: "R$ 1.850.000,00" vira 1850000.
   return Number(numero) // Texto que não é número vira NaN e é apontado na validação.
 }
 
-export function normalizarServicos(valor) { // Ex.: "MPLS ; Firewall" vira "MPLS;Firewall".
+// Ex.: "MPLS ; Firewall" e "MPLS, Firewall" viram "MPLS;Firewall".
+// Aceita vírgula também: quem corrige na tela costuma separar com vírgula, e sem isso
+// "Internet, Link Empresarial" era gravado como um serviço só.
+export function normalizarServicos(valor) {
   return texto(valor)
-    .split(';')
+    .split(/[;,]/)
     .map(servico => servico.trim())
     .filter(Boolean)
     .join(';')

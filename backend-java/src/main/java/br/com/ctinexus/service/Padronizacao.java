@@ -72,9 +72,9 @@ public final class Padronizacao {
         return texto(valor).toLowerCase(Locale.ROOT);
     }
 
-    /** "MPLS ; Firewall" -> "MPLS;Firewall" */
+    /** "MPLS ; Firewall" ou "MPLS, Firewall" -> "MPLS;Firewall" (aceita vírgula, como o front). */
     public static String servicos(String valor) {
-        return Arrays.stream(texto(valor).split(";"))
+        return Arrays.stream(texto(valor).split("[;,]"))
                 .map(String::strip)
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.joining(";"));

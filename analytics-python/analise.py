@@ -212,13 +212,18 @@ def _histograma(faturamento: pd.Series) -> list[dict]:
 
 
 def _por_consultor(clientes: pd.DataFrame, faturamento: pd.Series) -> list[dict]:
-    """Carteira de cada consultor: quantos clientes ele atende e quanto eles faturam somados.
+    """Carteira de cada consultor: quantos clientes ele atende, quanto eles faturam somados
+    e quantos são de cada nível (A, B e C), para as barras empilhadas do Dashboard.
 
     Ordem: quem tem mais clientes primeiro (empate: maior faturamento). Pedido na aula "Dashboard Front e Back"
-    (porConsultor, barras deitadas) e na planilha de Ciência de Dados ("quantidade de clientes por consultor").
+    (porConsultor) e na planilha de Ciência de Dados ("quantidade de clientes por consultor").
     """
     total_por_consultor = faturamento.groupby(clientes["consultor"]).sum()  # Soma o faturamento de cada consultor.
-    carteiras = [{**item, "faturamento": _dinheiro(total_por_consultor[item["nome"]])}
+    niveis = pd.crosstab(clientes["consultor"], clientes["nivel_cliente"])  # Linhas: consultores; colunas: níveis.
+    carteiras = [{**item,
+                  "faturamento": _dinheiro(total_por_consultor[item["nome"]]),
+                  # Sempre A, B e C, mesmo com zero (ex.: consultor sem nenhum cliente C).
+                  "porNivel": {n: int(niveis.at[item["nome"], n]) if n in niveis.columns else 0 for n in NIVEIS}}
                  for item in contar(clientes["consultor"])]                # contar(): clientes de cada consultor.
     return sorted(carteiras, key=lambda c: (-c["quantidade"], -c["faturamento"]))
 

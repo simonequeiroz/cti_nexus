@@ -1,4 +1,4 @@
-<!-- Gráfico Chart.js reutilizável (barra, barra horizontal, linha ou dispersão) com tabela para leitores de tela. -->
+<!-- Gráfico Chart.js reutilizável (barra, barra horizontal, barras empilhadas, linha, dispersão ou rosca) com tabela para leitores de tela. -->
 <template>
   <figure class="relative" :style="{ height: altura }">
     <canvas ref="tela" role="img" :aria-label="descricao"></canvas>
@@ -8,10 +8,21 @@
       <thead>
         <tr>
           <th scope="col">{{ tituloX || 'Categoria' }}</th>
+          <template v-if="tipo === 'barraEmpilhada'">
+            <th v-for="serie in series" :key="serie.chave" scope="col">{{ serie.nome }}</th>
+          </template>
           <th scope="col">{{ nomeSerie }}</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody v-if="tipo === 'barraEmpilhada'">
+        <!-- Barras empilhadas: uma coluna por parte (ex.: nível A, B, C) e o total no fim. -->
+        <tr v-for="(item, indice) in dados" :key="indice">
+          <th scope="row">{{ item.rotulo }}</th>
+          <td v-for="serie in series" :key="serie.chave">{{ item.valores[serie.chave] ?? 0 }}</td>
+          <td>{{ formatarValor(totalDe(item), indice) }}</td>
+        </tr>
+      </tbody>
+      <tbody v-else>
         <tr v-for="(item, indice) in dados" :key="indice">
           <th scope="row">{{ tipo === 'dispersao' ? `${item.rotulo}${item.grupo ? ` — ${item.grupo}` : ''} (${formatarX(item.x)})` : item.rotulo }}</th>
           <td>{{ formatarValor(tipo === 'dispersao' ? item.y : item.valor, indice) }}</td>
@@ -27,8 +38,8 @@ import Chart from 'chart.js/auto'
 import { COR_UNICA } from '../../constants/cores'
 
 const props = defineProps({
-  tipo: { type: String, default: 'barra' }, // barra | barraHorizontal | linha | dispersao | rosca
-  dados: { type: Array, required: true }, // [{ rotulo, valor }] ou, na dispersão, [{ rotulo, x, y }]
+  tipo: { type: String, default: 'barra' }, // barra | barraHorizontal | barraEmpilhada | linha | dispersao | rosca
+  dados: { type: Array, required: true }, // [{ rotulo, valor }]; na dispersão [{ rotulo, x, y }]; empilhada [{ rotulo, valores: { A: 3, B: 1 } }]
   nomeSerie: { type: String, required: true }, // Ex.: "Clientes".
   descricao: { type: String, required: true }, // Texto lido pelos leitores de tela.
   tituloX: { type: String, default: '' },
@@ -38,7 +49,9 @@ const props = defineProps({
   formatarX: { type: Function, default: valor => Number(valor).toLocaleString('pt-BR') },
   altura: { type: String, default: '18rem' },
   cores: { type: Array, default: null }, // Barras: uma cor por barra (ex.: cor do segmento). Sem isso, azul da marca.
-  corDoGrupo: { type: Function, default: null } // Dispersão: pinta cada ponto pelo campo "grupo" e mostra a legenda.
+  corDoGrupo: { type: Function, default: null }, // Dispersão: pinta cada ponto pelo campo "grupo" e mostra a legenda.
+  series: { type: Array, default: () => [] }, // Barras empilhadas: as partes de cada barra, na ordem. Ex.: [{ chave: 'A', nome: 'Nível A', cor }]
+  rodape: { type: Function, default: null } // Barras empilhadas: linha extra no fim da dica. Recebe a posição da barra.
 })
 
 // Sem cor definida: uma série só, no azul primário da marca.
@@ -66,9 +79,15 @@ function eixo(titulo, { grade, formatar, inteiro }) {
   }
 }
 
+// Soma das partes de uma barra empilhada (ex.: clientes A + B + C de um consultor).
+function totalDe(item) {
+  return Object.values(item.valores ?? {}).reduce((soma, n) => soma + n, 0)
+}
+
 function montarConfiguracao() {
-  const { tipo, dados, nomeSerie, formatarValor, formatarX, cores, corDoGrupo } = props
-  const horizontal = tipo === 'barraHorizontal'
+  const { tipo, dados, nomeSerie, formatarValor, formatarX, cores, corDoGrupo, series, rodape } = props
+  const empilhada = tipo === 'barraEmpilhada' // Barras deitadas divididas em partes (ex.: níveis A/B/C de cada consultor).
+  const horizontal = tipo === 'barraHorizontal' || empilhada
   const dispersao = tipo === 'dispersao'
   const rosca = tipo === 'rosca' // Partes de um todo (ex.: níveis A/B/C).
   const agrupado = dispersao && Boolean(corDoGrupo)
@@ -116,8 +135,24 @@ function montarConfiguracao() {
     }
   }[dispersao ? 'dispersao' : rosca ? 'rosca' : tipo === 'linha' ? 'linha' : 'barra']
 
+  // Barras empilhadas: um conjunto por parte (ex.: nível), todos na mesma pilha.
+  // Borda branca à direita separa as partes; sem cantos arredondados, para a barra parecer uma peça só.
+  const conjuntosEmpilhados = empilhada
+    ? series.map(serie => ({
+        label: serie.nome,
+        data: dados.map(d => d.valores?.[serie.chave] ?? 0),
+        backgroundColor: serie.cor,
+        hoverBackgroundColor: serie.cor,
+        borderColor: '#fff',
+        borderWidth: { right: 2 },
+        borderSkipped: false,
+        maxBarThickness: 32,
+        stack: 'total'
+      }))
+    : null
+
   // Dispersão agrupada: um conjunto por grupo (ex.: segmento), cada um com a sua cor e item na legenda.
-  const conjuntos = agrupado
+  const conjuntos = conjuntosEmpilhados ?? (agrupado
     ? [...new Set(dados.map(d => d.grupo))].sort().map(grupo => ({
         ...conjunto,
         label: grupo,
@@ -125,7 +160,7 @@ function montarConfiguracao() {
         backgroundColor: corDoGrupo(grupo),
         hoverBackgroundColor: corDoGrupo(grupo)
       }))
-    : [{ label: nomeSerie, ...conjunto }]
+    : [{ label: nomeSerie, ...conjunto }])
 
   const valorDoTooltip = contexto => {
     if (dispersao) {
@@ -133,6 +168,7 @@ function montarConfiguracao() {
       return `${item.rotulo}${item.grupo ? ` (${item.grupo})` : ''}: ${formatarX(item.x)} · ${formatarValor(item.y)}`
     }
     if (rosca) return `${nomeSerie}: ${formatarValor(contexto.parsed)}`
+    if (empilhada) return `${contexto.dataset.label}: ${contexto.parsed.x.toLocaleString('pt-BR')}`
     // O 2º valor (posição da barra) deixa a dica mostrar outros dados do mesmo item (ex.: faturamento do consultor).
     return `${nomeSerie}: ${formatarValor(horizontal ? contexto.parsed.x : contexto.parsed.y, contexto.dataIndex)}`
   }
@@ -157,7 +193,7 @@ function montarConfiguracao() {
       plugins: {
         // Uma série só: o título do cartão já diz o que é. Com grupos, a legenda identifica cada cor.
         legend: {
-          display: agrupado,
+          display: agrupado || empilhada,
           position: 'top',
           align: 'start',
           labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 14, color: TEXTO }
@@ -166,15 +202,18 @@ function montarConfiguracao() {
           backgroundColor: '#292930',
           padding: 10,
           cornerRadius: 8,
-          displayColors: false,
+          displayColors: empilhada, // Empilhada: o quadradinho de cor diz qual parte é qual.
           callbacks: {
             title: itens => (dispersao ? '' : itens[0]?.label),
-            label: valorDoTooltip
+            label: valorDoTooltip,
+            footer: itens => (empilhada && rodape && itens.length ? rodape(itens[0].dataIndex) : '')
           }
         }
       },
       scales: rosca
         ? {} // Rosca não tem eixos.
+        : empilhada
+        ? { x: { ...eixo(props.tituloY, eixoValor), stacked: true }, y: { ...eixo(props.tituloX, eixoCategoria), stacked: true } }
         : horizontal
         ? { x: eixo(props.tituloY, eixoValor), y: eixo(props.tituloX, eixoCategoria) }
         : { x: eixo(props.tituloX, eixoCategoria), y: eixo(props.tituloY, eixoValor) }

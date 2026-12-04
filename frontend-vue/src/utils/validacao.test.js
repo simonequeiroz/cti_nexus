@@ -24,6 +24,11 @@ function problemasDe(alteracoes) {
 }
 
 describe('padronização', () => {
+  it('aceita vírgula entre os serviços, além do ponto e vírgula', () => {
+    const [cliente] = validarLinhas([linha({ servicos_contratados: 'Internet Dedicada, Link Empresarial' })]).validos
+    expect(cliente.servicos_contratados).toBe('Internet Dedicada;Link Empresarial')
+  })
+
   it('unifica as variações de segmento', () => {
     const { validos } = validarLinhas(['IND.', 'Industria', 'INDUSTRIA', ' indústria '].map((segmento, i) => linha({ codigo_cliente: `CTI00${i}`, segmento })))
     expect(validos.map(v => v.segmento)).toEqual(['Indústria', 'Indústria', 'Indústria', 'Indústria'])
