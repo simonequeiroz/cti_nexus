@@ -116,6 +116,21 @@ SELECT a.lote_id, a.alterado_em, u.nome AS usuario, a.linha, a.codigo_cliente,
  ORDER BY a.alterado_em DESC;
 
 
+-- 12) COMPARAR AS CARGAS: os números principais de cada planilha liberada, lado a lado.
+--     O Dashboard mostra só a mais nova; as antigas continuam guardadas no painel_lote.
+--     Útil quando planilhas diferentes (ou correções diferentes) foram liberadas.
+--     A tabela cliente guarda só a versão mais recente de cada cliente; os valores de cada
+--     carga ficam no JSON do painel, por isso a comparação lê do painel_lote.
+SELECT l.id, l.arquivo_nome, l.criado_em,
+       p.dados::json ->> 'quantidade'                         AS clientes,
+       p.dados::json -> 'indicadores' ->> 'faturamentoTotal'  AS faturamento_total,
+       p.dados::json -> 'indicadores' ->> 'faturamentoMedio'  AS media,
+       p.dados::json -> 'indicadores' ->> 'faturamentoMediana' AS mediana
+  FROM upload_lote l
+  JOIN painel_lote p ON p.lote_id = l.id AND p.segmento = '' AND p.nivel = ''
+ ORDER BY l.id;
+
+
 -- ---------------------------------------------------------------------
 -- LIMPAR PARA TESTAR DE NOVO (CUIDADO: apaga os dados enviados e o painel!)
 -- O banco é o mesmo do site publicado: o Dashboard no ar fica vazio até liberar a planilha de novo.
