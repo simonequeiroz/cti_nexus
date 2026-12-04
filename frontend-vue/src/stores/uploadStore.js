@@ -3,7 +3,7 @@ import { ref, shallowRef, computed } from 'vue'
 import * as XLSX from 'xlsx'
 import { lerPlanilha, verificarArquivo, ExcelInvalidoError, ColunaObrigatoriaError } from '../utils/leituraPlanilha'
 import { validarLinhas } from '../utils/validacao'
-import { texto, normalizarCodigo } from '../utils/normalizacao'
+import { texto, normalizarCodigo, mesmoNome } from '../utils/normalizacao'
 import { contarPor } from '../utils/estatistica'
 import { mensagemDeErro } from '../utils/usuarioApi'
 import { enviarClientesValidados, listarCodigosCadastrados, acordarAnalise } from '../services/uploadService' // Envio da planilha: POST /uploads/validadas e GET /clientes/codigos.
@@ -275,7 +275,12 @@ export const useUploadStore = defineStore('upload', () => {
       return { livre: false, mensagem: `Este código já está na linha ${indice + 2}${nome ? ` (${nome})` : ''}` }
     }
     if (codigosDoBanco.value.has(codigo)) {
-      return { livre: false, mensagem: `Este código já está cadastrado para ${codigosDoBanco.value.get(codigo)}` }
+      const dono = codigosDoBanco.value.get(codigo)
+      // Código que este mesmo cliente já tem no cadastro: pode usar (a carga atualiza o cliente).
+      if (mesmoNome(dono, dadosBrutos.value[numeroLinha - 2]?.nome_cliente)) {
+        return { livre: true, mensagem: 'Código já cadastrado para este mesmo cliente: a carga vai atualizar o cadastro' }
+      }
+      return { livre: false, mensagem: `Este código já está cadastrado para ${dono}` }
     }
     return {
       livre: true,
@@ -283,6 +288,37 @@ export const useUploadStore = defineStore('upload', () => {
         ? 'Código livre: não está em outra linha nem no cadastro'
         : 'Não está em outra linha. O cadastro será conferido ao liberar'
     }
+  }
+
+  // Código para sugerir quando a linha tem "Código repetido" (botão "Usar …" na Validação).
+  // 1º: o código que este mesmo cliente já tem no cadastro. 2º: o próximo depois do maior que existe
+  // (na planilha ou no banco), no mesmo formato. Ex.: CTI001…CTI035 -> CTI036. Nunca reaproveita um número do meio.
+  // Devolve { codigo, motivo } ou null.
+  function sugestaoDeCodigo(numeroLinha) {
+    const nome = dadosBrutos.value[numeroLinha - 2]?.nome_cliente
+    for (const [codigo, dono] of codigosDoBanco.value) {
+      if (mesmoNome(dono, nome) && situacaoDoCodigo(numeroLinha, codigo)?.livre) {
+        return { codigo, motivo: 'código deste cliente no cadastro' }
+      }
+    }
+
+    const usados = [...dadosBrutos.value.map(linha => normalizarCodigo(linha.codigo_cliente)), ...codigosDoBanco.value.keys()]
+    let prefixo = '', largura = 3, maior = 0
+    for (const codigo of usados) {
+      const partes = /^([A-Z]*)(\d+)$/.exec(codigo ?? '') // Ex.: "CTI035" -> "CTI" e "035".
+      if (partes && Number(partes[2]) >= maior) {
+        maior = Number(partes[2])
+        prefixo = partes[1]
+        largura = partes[2].length
+      }
+    }
+    if (!maior) return null // Planilha sem códigos no formato letras + número: não dá para sugerir.
+
+    for (let numero = maior + 1; numero <= maior + 1000; numero++) {
+      const codigo = prefixo + String(numero).padStart(largura, '0')
+      if (situacaoDoCodigo(numeroLinha, codigo)?.livre) return { codigo, motivo: 'próximo código livre' }
+    }
+    return null
   }
 
   function registrarAlteracao(numeroLinha, codigo, campo, anterior, valor) { // Log "quem alterou o quê".
@@ -447,6 +483,6 @@ export const useUploadStore = defineStore('upload', () => {
     errosPorTipo, errosPorCampo, padronizacoesPorCampo, padronizacoesPorMotivo, falhouLeitura, liberada, quantidadeLiberados,
     registrarArquivo, processarArquivo,
     limparUpload, limparHistorico, corrigirCampo, revalidar, liberarParaPainel, carregarDoBanco, carregarPainel, baixarPlanilhaCorrigida,
-    carregarCodigosDoBanco, situacaoDoCodigo
+    carregarCodigosDoBanco, situacaoDoCodigo, sugestaoDeCodigo
   }
 })

@@ -36,6 +36,15 @@
         <p v-if="erroDoCampo(campo)" :id="`${idTitulo}-${campo}-erro`" class="mt-1 text-xs text-orange-dark">
           {{ erroDoCampo(campo) }}
         </p>
+        <!-- Código repetido: sugere um código que pode ser usado, para a pessoa não ter que adivinhar. -->
+        <button
+          v-if="campo === 'codigo_cliente' && sugestaoCodigo"
+          type="button"
+          class="mt-1 text-xs font-medium text-blue-primary hover:underline text-left"
+          @click="usarCodigo(sugestaoCodigo.codigo)"
+        >
+          Usar <span class="font-mono">{{ sugestaoCodigo.codigo }}</span> ({{ sugestaoCodigo.motivo }})
+        </button>
         <p v-else-if="campo === 'codigo_cliente' && avisoDoCodigo?.livre" role="status" class="mt-1 text-xs text-green-dark">
           {{ avisoDoCodigo.mensagem }}
         </p>
@@ -113,6 +122,16 @@ function erroDoCampo(campo) { // Junta as mensagens do campo. Ex.: "UF está vaz
 }
 
 const tiposDaLinha = computed(() => [...new Set(CAMPOS_DA_PLANILHA.flatMap(campo => problemasDoCampo(campo).map(p => p.tipo)))])
+
+// Sugestão de código só quando o código desta linha está repetido (ou já é de outro cliente no cadastro).
+const sugestaoCodigo = computed(() => (problemasDoCampo('codigo_cliente').some(p => p.tipo === 'Código repetido')
+  ? store.sugestaoDeCodigo(props.numeroLinha)
+  : null))
+
+function usarCodigo(codigo) { // Mesmo caminho de quando a pessoa digita e sai do campo.
+  rascunho.codigo_cliente = codigo
+  store.corrigirCampo(props.numeroLinha, 'codigo_cliente', codigo)
+}
 
 function valorParaEditar(campo) {
   if (campo in rascunho) return rascunho[campo] // Sem isso, o Vue apagaria o que está sendo digitado.

@@ -125,12 +125,19 @@ describe('regras do dicionário de dados', () => {
     expect(resultado.erros).toEqual(['Linha 2: Código do cliente repetido (já aparece na linha 3)'])
   })
 
-  it('código digitado que já está no banco é recusado, mesmo que seja o mesmo cliente', () => {
-    const codigosDoBanco = new Map([['CTI001', 'Metalúrgica Horizonte']])
+  it('código digitado que já está no banco para OUTRO cliente é recusado', () => {
+    const codigosDoBanco = new Map([['CTI001', 'Rede Farma']])
     const resultado = validarLinhas([linha()], { linhasComCodigoEditado: new Set([2]), codigosDoBanco })
     expect(resultado.validos).toHaveLength(0)
     expect(resultado.ocorrencias[0]).toMatchObject({ campo: 'codigo_cliente', tipo: 'Código repetido' })
-    expect(resultado.ocorrencias[0].descricao).toContain('já cadastrado para Metalúrgica Horizonte')
+    expect(resultado.ocorrencias[0].descricao).toContain('já cadastrado para Rede Farma')
+  })
+
+  it('código digitado que já é deste mesmo cliente no banco é aceito (sem diferenciar maiúsculas e acentos)', () => {
+    const codigosDoBanco = new Map([['CTI001', 'METALURGICA HORIZONTE']])
+    const resultado = validarLinhas([linha()], { linhasComCodigoEditado: new Set([2]), codigosDoBanco })
+    expect(resultado.validos).toHaveLength(1)
+    expect(resultado.ocorrencias).toHaveLength(0)
   })
 
   it('código que veio na planilha e já está no banco continua valendo (carga nova atualiza o cliente)', () => {

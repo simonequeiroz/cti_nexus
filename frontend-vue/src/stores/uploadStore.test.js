@@ -110,6 +110,24 @@ describe('código digitado na correção', () => {
     expect(store.dadosValidos.some(c => c.codigo_cliente === 'ANTIGO1')).toBe(false)
   })
 
+  it('sugere o código deste cliente no cadastro ou o próximo depois do maior', async () => {
+    const store = await conferirPlanilhaDeTeste()
+    // Uma linha com erro que tenha nome: sem nome não dá para reconhecer o cliente no cadastro.
+    const { numeroLinha: linha } = store.dadosInvalidos.find(d => String(store.dadosBrutos[d.numeroLinha - 2].nome_cliente).trim())
+    const nome = store.dadosBrutos[linha - 2].nome_cliente
+
+    // Sem cadastro deste cliente: o próximo número depois do maior código, no mesmo formato, e livre.
+    const proximo = store.sugestaoDeCodigo(linha)
+    expect(proximo.motivo).toBe('próximo código livre')
+    expect(store.situacaoDoCodigo(linha, proximo.codigo).livre).toBe(true)
+
+    // Este mesmo cliente já está no banco com outro código: sugere esse código, e ele é aceito.
+    await api.post('/uploads/validadas', { arquivoNome: 'antiga.xlsx', linhas: [{ ...clienteAntigo, codigoCliente: 'ANTIGO1', nomeCliente: nome }] })
+    await store.carregarCodigosDoBanco()
+    expect(store.sugestaoDeCodigo(linha)).toEqual({ codigo: 'ANTIGO1', motivo: 'código deste cliente no cadastro' })
+    expect(store.situacaoDoCodigo(linha, 'antigo1')).toMatchObject({ livre: true })
+  })
+
   it('avisa ao abrir a tela se o servidor não respondeu', async () => {
     const store = await conferirPlanilhaDeTeste('gestor@ctinexus.com') // A rota recusa o gestor: é como o servidor não responder.
     expect(await store.carregarCodigosDoBanco()).toBe(false)

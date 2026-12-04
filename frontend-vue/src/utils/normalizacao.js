@@ -4,6 +4,13 @@ export function texto(valor) { // Cria uma função auxiliar para tratar textos.
   return String(valor ?? '').trim().replace(/\s+/g, ' ') // Converte em texto e remove espaços extras (nas pontas e repetidos no meio).
 }
 
+// Mesmo nome de empresa, sem diferenciar maiúsculas, acentos e espaços extras.
+// Ex.: "FÁBRICA NACIONAL - FILIAL" e "Fábrica Nacional - Filial" são o mesmo cliente.
+export function mesmoNome(a, b) {
+  const nomeA = texto(a)
+  return nomeA !== '' && nomeA.localeCompare(texto(b), 'pt-BR', { sensitivity: 'base' }) === 0
+}
+
 export function normalizarUF(valor) { // Cria uma função para padronizar a UF.
   return texto(valor).toUpperCase() // Ex.: sp vira SP.
 }

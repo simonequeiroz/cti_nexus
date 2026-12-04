@@ -12,7 +12,8 @@ import {
   normalizarMoeda,
   normalizarServicos,
   normalizarData,
-  normalizarEmail
+  normalizarEmail,
+  mesmoNome
 } from './normalizacao'
 import { SEGMENTOS_VALIDOS, NIVEIS_VALIDOS } from '../constants/validacao'
 
@@ -131,8 +132,9 @@ export function validarLinhas(linhas, { linhasComCodigoEditado = new Set(), codi
       registrarProblema('codigo_cliente', 'Código repetido', `Código do cliente repetido (já aparece na linha ${linhaRepetida})`)
     } else if (tratada.codigo_cliente) {
       primeiraLinhaDoCodigo.set(tratada.codigo_cliente, numeroLinha)
-      // Código digitado à mão tem que ser novo. O código que veio na planilha pode existir: é a carga nova atualizando o cliente.
-      if (codigoEditado && codigosDoBanco.has(tratada.codigo_cliente)) {
+      // Código digitado à mão tem que ser novo, ou ser o código que ESTE mesmo cliente já tem no cadastro
+      // (mesmo nome de empresa): aí a carga só atualiza o cliente. O código que veio na planilha pode existir.
+      if (codigoEditado && codigosDoBanco.has(tratada.codigo_cliente) && !mesmoNome(codigosDoBanco.get(tratada.codigo_cliente), tratada.nome_cliente)) {
         registrarProblema('codigo_cliente', 'Código repetido', `Código do cliente já cadastrado para ${codigosDoBanco.get(tratada.codigo_cliente)} (use um código que ainda não exista)`)
       }
     }

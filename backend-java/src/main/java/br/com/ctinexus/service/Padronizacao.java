@@ -1,6 +1,7 @@
 package br.com.ctinexus.service;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -70,6 +71,19 @@ public final class Padronizacao {
     /** " Contato@Empresa.com.BR " -> "contato@empresa.com.br" */
     public static String email(String valor) {
         return texto(valor).toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Mesmo nome de empresa, sem diferenciar maiúsculas, acentos e espaços extras (como o front, normalizacao.js).
+     * Ex.: "FABRICA NACIONAL - FILIAL" e "Fábrica Nacional - Filial" -> true.
+     */
+    public static boolean mesmoNome(String a, String b) {
+        String nomeA = semAcento(texto(a));
+        return !nomeA.isEmpty() && nomeA.equalsIgnoreCase(semAcento(texto(b)));
+    }
+
+    private static String semAcento(String valor) {
+        return Normalizer.normalize(valor, Normalizer.Form.NFD).replaceAll("\\p{M}", ""); // "á" vira "a".
     }
 
     /** "MPLS ; Firewall" ou "MPLS, Firewall" -> "MPLS;Firewall" (aceita vírgula, como o front). */

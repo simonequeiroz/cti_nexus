@@ -75,14 +75,15 @@ public class UploadService {
         return registrar(nome, brutas, descartadas, req, quemLibera, linhasComCodigoEditado, linhasAjustadasNoFront);
     }
 
-    // Código digitado à mão tem que ser novo: se já existe no banco, a gravação substituiria os dados daquele cliente.
-    // Mesma mensagem do front (utils/validacao.js). O código que veio na planilha pode existir: é a carga nova atualizando o cliente.
+    // Código digitado à mão tem que ser novo: se já existe no banco para OUTRO cliente, a gravação substituiria os dados dele.
+    // Se o código é deste mesmo cliente (mesmo nome de empresa), pode: a carga só atualiza o cadastro.
+    // Mesma regra e mensagem do front (utils/validacao.js). O código que veio na planilha pode existir.
     private void recusarCodigoJaCadastrado(List<ResultadoLinha> resultado, Set<Integer> linhasComCodigoEditado) {
         if (linhasComCodigoEditado.isEmpty()) return; // Sem código digitado, nem consulta o banco.
         Map<String, String> cadastrados = consulta.nomePorCodigo();
         for (ResultadoLinha r : resultado) {
             String dono = cadastrados.get(r.valores().get(CODIGO));
-            if (linhasComCodigoEditado.contains(r.numero()) && dono != null) {
+            if (linhasComCodigoEditado.contains(r.numero()) && dono != null && !Padronizacao.mesmoNome(dono, r.valores().get(NOME))) {
                 r.erros().add("Código do cliente já cadastrado para " + dono + " (use um código que ainda não exista)");
             }
         }

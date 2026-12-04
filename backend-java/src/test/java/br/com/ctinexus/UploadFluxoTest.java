@@ -212,6 +212,29 @@ class UploadFluxoTest {
     }
 
     @Test
+    void codigoDigitadoQueJaEhDoMesmoClienteNoBancoEhAceito() throws Exception {
+        Long admin = jdbc.queryForObject("SELECT id FROM usuario WHERE email = 'admin@ctinexus.com'", Long.class);
+        jdbc.update("INSERT INTO upload_lote (id, arquivo_nome, total_linhas, linhas_validas, linhas_invalidas, aprovado_por) VALUES (60, 'cadastro.xlsx', 1, 1, 0, ?)", admin);
+        jdbc.update("INSERT INTO consultor (id, nome) VALUES (60, 'Consultor Do Mesmo Cliente')");
+        jdbc.update("INSERT INTO segmento (id, nome) VALUES (60, 'Segmento Do Mesmo Cliente')");
+        jdbc.update("""
+                INSERT INTO cliente (id, codigo, nome, consultor_id, segmento_id, nivel, faturamento_anual, data_contratacao, lote_id)
+                VALUES (60, 'MESMO01', 'EMPRESA', 60, 60, 'A', 10, DATE '2020-01-01', 60)
+                """);
+        when(python.enviar(any())).thenReturn(Map.of("loteId", 9));
+
+        // A linha é da "Empresa"; o código digitado já é dela no cadastro (com outra grafia do nome): a carga só atualiza.
+        String envio = """
+                { "arquivoNome": "x.xlsx", "linhas": [ %s ] }
+                """.formatted(linhaEnvio(2, "MESMO01", true));
+
+        api.perform(post("/api/uploads/validadas").header("Authorization", "Bearer " + login("analista@ctinexus.com"))
+                        .contentType(MediaType.APPLICATION_JSON).content(envio))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rejeitadas.length()").value(0));
+    }
+
+    @Test
     void listaDeCodigosEhSoParaQuemCorrige() throws Exception {
         api.perform(get("/api/clientes/codigos").header("Authorization", "Bearer " + login("analista@ctinexus.com")))
                 .andExpect(status().isOk());
