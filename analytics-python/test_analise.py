@@ -129,6 +129,17 @@ class TestInsights(unittest.TestCase):
         self.assertEqual(prioridades, sorted(prioridades))
         self.assertIn("Base pequena", [i["titulo"] for i in insights])  # Menos de 30 clientes.
 
+    def test_toda_conclusao_tem_as_tres_partes_do_diagnostico(self):
+        # Carteira variada, para gerar o máximo de conclusões (inclusive os clientes fora da curva).
+        carteira = clientes(*[("Indústria" if i % 2 else "Comércio", "ABC"[i % 3], v * 100_000,
+                               "MPLS;Cloud" if i % 4 == 0 else "MPLS", "2024-01-15")
+                              for i, v in enumerate([1, 2, 2, 3, 3, 3, 4, 4, 5, 60])])
+        insights = montar_painel(carteira)["insights"]
+        self.assertGreaterEqual(len(insights), 6)
+        for insight in insights:
+            for parte in ("descricao", "significado", "acao"):
+                self.assertTrue(insight[parte].strip(), f"{insight['titulo']} sem {parte}")
+
 
 class TestNormalidade(unittest.TestCase):
     def test_valores_equilibrados_sao_normais(self):

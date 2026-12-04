@@ -14,7 +14,7 @@
           <EtiquetaBase>{{ insight.tipo }}</EtiquetaBase>
         </p>
         <p class="mt-3 font-display font-bold">{{ insight.titulo }}</p>
-        <p class="mt-1 text-sm text-regular">{{ insight.descricao }}</p>
+        <PartesDiagnostico :insight="insight" />
       </li>
     </ul>
   </section>
@@ -22,6 +22,7 @@
 
 <script setup>
 import EtiquetaBase from '../ui/EtiquetaBase.vue'
+import PartesDiagnostico from './PartesDiagnostico.vue'
 
 defineProps({
   insights: { type: Array, required: true } // Já ordenados por prioridade: [{ titulo, descricao, tipo, prioridade }]

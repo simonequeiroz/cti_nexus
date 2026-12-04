@@ -93,7 +93,7 @@
         </section>
 
         <section v-if="outrasConclusoes.length" aria-labelledby="secao-conclusoes">
-          <TituloSecao id="secao-conclusoes" :numero="`Seção 5 de ${totalDeSecoes}`" titulo="Outras conclusões" descricao="Mais conclusões geradas automaticamente a partir dos clientes filtrados, da mais para a menos importante." />
+          <TituloSecao id="secao-conclusoes" :numero="`Seção 5 de ${totalDeSecoes}`" titulo="Diagnóstico gerencial" descricao="Outras conclusões, da mais para a menos importante: o que os números mostram, o que isso significa para a CTI e o que fazer. São sugestões geradas a partir dos dados; quem conhece os clientes decide." />
           <ListaInsights :insights="outrasConclusoes" />
         </section>
       </template>

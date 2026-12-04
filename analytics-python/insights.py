@@ -43,7 +43,13 @@ def contar(serie: pd.Series) -> list[dict]:
 
 
 def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
-    """Conclusões sobre os clientes (já filtrados por segmento/nível), da mais para a menos importante."""
+    """Conclusões sobre os clientes (já filtrados por segmento/nível), da mais para a menos importante.
+
+    Diagnóstico gerencial: cada conclusão tem três partes.
+      descricao   -> o que foi identificado (o fato, com os números)
+      significado -> o que isso quer dizer para a CTI
+      acao        -> o que o gestor pode fazer (sugestão, não ordem: quem conhece os clientes decide)
+    """
     total = len(clientes)
     if not total:
         return []
@@ -60,6 +66,8 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
     insights.append({
         "titulo": f"{lider['nome']} lidera a carteira",
         "descricao": f"{lider['nome']} concentra {fatia}% dos clientes ({lider['quantidade']} de {total}).",
+        "significado": f"A carteira depende mais do segmento {lider['nome']}: uma crise ou um concorrente forte nesse segmento pesa mais no resultado.",
+        "acao": f"Acompanhar de perto os clientes do segmento {lider['nome']} e buscar clientes nos segmentos com pouca presença, para equilibrar a carteira.",
         "tipo": "Segmento",
         "prioridade": "Alta" if fatia >= 30 else "Média",
     })
@@ -75,6 +83,8 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
             "titulo": f"{mais_rentavel} tem o maior faturamento médio",
             "descricao": (f"Média de {moeda_compacta(media_rentavel)} por cliente, {acima}% acima da média geral "
                           f"({moeda_compacta(media_geral)})."),
+            "significado": f"Clientes do segmento {mais_rentavel} tendem a ser contas maiores, mas a média pode ser puxada por poucos clientes grandes.",
+            "acao": f"Conferir a mediana do segmento {mais_rentavel} nas estatísticas antes de priorizar o segmento na busca por novos clientes.",
             "tipo": "Faturamento",
             "prioridade": "Alta" if acima >= 30 else "Média",
         })
@@ -88,6 +98,11 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
             "titulo": "Peso dos clientes nível A",
             "descricao": (f"Clientes A são {fatia_clientes}% da carteira e respondem por "
                           f"{fatia_faturamento}% do faturamento."),
+            **({"significado": "Poucos clientes geram a maior parte da receita: perder um cliente A pesa muito mais que perder um B ou C.",
+                "acao": "Dar atendimento prioritário aos clientes A e acompanhar de perto as renovações de contrato."}
+               if fatia_faturamento > fatia_clientes else
+               {"significado": "Os clientes A não pesam mais no faturamento do que pesam em quantidade.",
+                "acao": "Rever o critério usado para classificar os clientes em A, B e C."}),
             "tipo": "Nível",
             "prioridade": "Alta" if fatia_faturamento - fatia_clientes >= 20 else "Média",
         })
@@ -100,6 +115,8 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
             "titulo": f"{servico['nome']} é o serviço mais contratado",
             "descricao": (f"Aparece em {servico['quantidade']} de {total} clientes "
                           f"({percentual(servico['quantidade'], total)}%)."),
+            "significado": f"{servico['nome']} é a porta de entrada mais comum dos clientes.",
+            "acao": f"Usar {servico['nome']} como base de ofertas combinadas com outros serviços.",
             "tipo": "Serviço",
             "prioridade": "Média",
         })
@@ -110,6 +127,8 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
         insights.append({
             "titulo": "Oportunidade de venda cruzada",
             "descricao": f"{com_um} clientes ({percentual(com_um, total)}%) contratam apenas um serviço.",
+            "significado": "Esses clientes já confiam na CTI, mas usam só uma parte do que ela oferece.",
+            "acao": "Montar a lista desses clientes para os consultores oferecerem um segundo serviço.",
             "tipo": "Serviço",
             "prioridade": "Alta" if percentual(com_um, total) >= 40 else "Média",
         })
@@ -122,6 +141,8 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
             "titulo": "Concentração do faturamento",
             "descricao": (f"Os {len(maiores)} maiores clientes (acima de {moeda_compacta(q3)}) somam "
                           f"{percentual(maiores.sum(), faturamento_total)}% do faturamento."),
+            "significado": "A receita depende de poucas contas: perder uma delas tem impacto grande.",
+            "acao": "Priorizar o relacionamento com essas contas e buscar novos clientes de porte médio, para diluir o risco.",
             "tipo": "Faturamento",
             "prioridade": "Média",
         })
@@ -139,8 +160,9 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
             insights.append({
                 "titulo": "Clientes muito acima da curva",
                 "descricao": (f"{nomes_em_lista(acima_do_limite)} {verbo} acima de {moeda(limite_superior)} "
-                              "(Q3 + 1,5 × IQR). Não é um problema: são contas para analisar uma a uma "
-                              "(grandes contratos ou oportunidades)."),
+                              "(Q3 + 1,5 × IQR)."),
+                "significado": "São contas fora do padrão da carteira. Não é um problema: podem ser grandes contratos ou oportunidades.",
+                "acao": "Analisar cada uma: confirmar os valores e ver se há espaço para oferecer mais serviços.",
                 "tipo": "Faturamento",
                 "prioridade": "Média",
             })
@@ -149,7 +171,9 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
             insights.append({
                 "titulo": "Clientes muito abaixo da curva",
                 "descricao": (f"{nomes_em_lista(abaixo_do_limite)} {verbo} abaixo de {moeda(limite_inferior)} "
-                              "(Q1 − 1,5 × IQR). Vale conferir o porte e o potencial."),
+                              "(Q1 − 1,5 × IQR)."),
+                "significado": "Faturam muito menos que o restante da carteira.",
+                "acao": "Conferir se o valor foi lançado certo e avaliar o potencial de crescimento dessas contas.",
                 "tipo": "Faturamento",
                 "prioridade": "Média",
             })
@@ -164,8 +188,9 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
                 "titulo": "Média puxada por clientes grandes",
                 "descricao": (f"A média ({moeda_compacta(media_geral)}) é {puxada}% maior que a mediana "
                               f"({moeda_compacta(mediana_geral)}): poucos clientes de faturamento alto puxam a média. "
-                              f"O coeficiente de variação de {cv_geral}% mostra clientes muito diferentes entre si; "
-                              "para o cliente típico, use a mediana."),
+                              f"O coeficiente de variação de {cv_geral}% mostra clientes muito diferentes entre si."),
+                "significado": "A média não representa o cliente típico: o cliente comum fatura perto da mediana.",
+                "acao": "Usar a mediana, e não a média, em metas e comparações entre clientes.",
                 "tipo": "Faturamento",
                 "prioridade": "Média",
             })
@@ -177,8 +202,9 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
         if cv.iloc[0] >= 0.5:
             insights.append({
                 "titulo": f"Clientes de {cv.index[0]} são muito diferentes entre si",
-                "descricao": (f"O desvio padrão do faturamento é {round(cv.iloc[0] * 100)}% da média do segmento: "
-                              "vale separar estratégias por porte."),
+                "descricao": f"O desvio padrão do faturamento é {round(cv.iloc[0] * 100)}% da média do segmento.",
+                "significado": f"No segmento {cv.index[0]} há clientes pequenos e grandes misturados.",
+                "acao": f"Separar estratégias por porte dentro do segmento {cv.index[0]}.",
                 "tipo": "Faturamento",
                 "prioridade": "Baixa",
             })
@@ -187,8 +213,9 @@ def gerar_insights(clientes: pd.DataFrame) -> list[dict]:
     if total < 30:
         insights.append({
             "titulo": "Base pequena",
-            "descricao": (f"Com {total} clientes válidos, as conclusões têm alcance limitado. "
-                          "Use como indicação, não como regra."),
+            "descricao": f"A análise usa {total} clientes válidos.",
+            "significado": "Com poucos clientes, alguns a mais ou a menos podem mudar as conclusões.",
+            "acao": "Usar como indicação, não como regra, e repetir a análise quando houver mais dados.",
             "tipo": "Qualidade dos dados",
             "prioridade": "Baixa",
         })

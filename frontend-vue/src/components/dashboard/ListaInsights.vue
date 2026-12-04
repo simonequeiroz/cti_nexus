@@ -1,4 +1,5 @@
-<!-- Insights estratégicos gerados a partir dos dados (título, descrição, tipo e prioridade), em cartões de duas colunas.
+<!-- Diagnóstico gerencial: conclusões geradas a partir dos dados, em cartões de duas colunas.
+     Cada uma diz o que foi identificado, o que significa e o que fazer (PartesDiagnostico.vue).
      A faixa colorida à esquerda mostra a prioridade (laranja = alta, azul = média, cinza = baixa). -->
 <template>
   <ul class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -13,16 +14,17 @@
         <EtiquetaBase>{{ insight.tipo }}</EtiquetaBase>
       </p>
       <h3 class="mt-3 font-semibold leading-snug">{{ insight.titulo }}</h3>
-      <p class="mt-1 text-sm text-regular leading-relaxed">{{ insight.descricao }}</p>
+      <PartesDiagnostico :insight="insight" />
     </li>
   </ul>
 </template>
 
 <script setup>
 import EtiquetaBase from '../ui/EtiquetaBase.vue'
+import PartesDiagnostico from './PartesDiagnostico.vue'
 
 defineProps({
-  insights: { type: Array, required: true } // [{ titulo, descricao, tipo, prioridade }]
+  insights: { type: Array, required: true } // [{ titulo, descricao, significado, acao, tipo, prioridade }]
 })
 
 const COR_DA_PRIORIDADE = { // Cor da faixa da esquerda (border-l-4).
