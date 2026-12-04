@@ -30,8 +30,10 @@
         Clique em <strong>Conferir de novo</strong> antes de liberar, para as correções valerem.
       </p>
       <!-- Gravação demorando: no Render gratuito o serviço de análise pode estar ligando. -->
-      <p v-if="store.enviando && demorando" role="status" class="mt-1 text-sm text-blue-primary font-medium">
-        Ligando o serviço de análise e gravando os clientes. Pode levar até 1 minuto: não feche esta tela.
+      <!-- O contador fica fora do role="status": senão o leitor de tela anunciaria a mensagem a cada segundo. -->
+      <p v-if="store.enviando && demorando" class="mt-1 text-sm text-blue-primary font-medium">
+        <span role="status">Ligando o serviço de análise e gravando os clientes. No servidor gratuito pode levar até 3 minutos: não feche esta tela.</span>
+        <span class="block mt-0.5 font-normal tabular-nums" aria-hidden="true">Aguardando há {{ tempoDecorrido }}…</span>
       </p>
       <p v-if="mensagem" role="status" class="mt-1 text-sm text-orange-dark font-medium">{{ mensagem }}</p>
       <!-- Erro ao salvar (ex.: servidor desligado): a liberação não acontece e dá para tentar de novo. -->
@@ -71,8 +73,17 @@ const ESTILO = {
 const mensagem = ref('') // Só aparece se algum cliente foi recusado na conferência final do servidor.
 const erro = ref('') // Problema ao salvar (a liberação não aconteceu).
 const demorando = ref(false) // Passou de 5 s salvando: mostra o aviso de que o serviço pode estar ligando.
+const segundos = ref(0) // Há quanto tempo está salvando (contador do aviso).
 let relogio = null
-onUnmounted(() => clearTimeout(relogio))
+let contador = null
+onUnmounted(() => { clearTimeout(relogio); clearInterval(contador) })
+
+// Ex.: "45 s" ou "1 min 05 s".
+const tempoDecorrido = computed(() => {
+  const minutos = Math.floor(segundos.value / 60)
+  const resto = segundos.value % 60
+  return minutos ? `${minutos} min ${String(resto).padStart(2, '0')} s` : `${resto} s`
+})
 
 const podeLiberar = computed(() => auth.pode('aprovar_carga'))
 
@@ -100,9 +111,12 @@ async function liberar() {
   mensagem.value = ''
   erro.value = ''
   demorando.value = false
+  segundos.value = 0
   relogio = setTimeout(() => { demorando.value = true }, 5000)
+  contador = setInterval(() => { segundos.value++ }, 1000)
   const resultado = await store.liberarParaPainel()
   clearTimeout(relogio)
+  clearInterval(contador)
   demorando.value = false
   if (!resultado.ok) {
     erro.value = resultado.mensagem
